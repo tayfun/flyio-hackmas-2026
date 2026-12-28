@@ -2,7 +2,7 @@
 
 Enter an address, and a personal agent builds a live dashboard for that city: time, weather, air, your calendar, the next buses and trains nearby, and whatever else matters there today. Ask for changes in plain words.
 
-Built for [Fly.io Hack-mas 2026](https://fly.io/hackmas). It runs on a [Fly Sprite](https://fly.io/sprites), and reaches Kimi through the Moonshot AI Sprites connector, so no keys are stored on the machine. The calendar shows invented events for now (see below).
+Built for [Fly.io Hack-mas 2026](https://fly.io/hackmas). It runs on a [Fly Sprite](https://fly.io/sprites), and reaches its AI model through the OpenRouter Sprites connector, so no keys are stored on the machine. The calendar shows invented events for now (see below).
 
 ## How it works
 
@@ -26,12 +26,12 @@ Then open http://localhost:8080.
 
 | Setting | Meaning | Default |
 |---|---|---|
-| `MODEL` | Provider and model, as named by `pi --list-models` | `moonshotai/kimi-k3.2-flash` |
+| `MODEL` | Provider and model, as named by `pi --list-models` | `openrouter/prime-intellect/intellect-4:free` |
 | `CALENDAR_MCP_URL` | Address of Google's Calendar MCP server behind the connector | none, calendar off |
 | `HOST`, `PORT` | Where to listen. **There is no login, so only listen publicly behind a private Sprite URL** | `127.0.0.1`, `8080` |
 | `DATA_DIR` | Where tiles and preferences are saved | `data` |
 
-On a Sprite, the Moonshot AI (Kimi) connector is used automatically, and `exa` adds web search. Elsewhere, the model uses the logins you already have in Pi.
+On a Sprite, the OpenRouter connector is used automatically, and `exa` adds web search. Elsewhere, the model uses the logins you already have in Pi.
 
 ## Put it on a Sprite
 

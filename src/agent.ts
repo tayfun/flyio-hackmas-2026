@@ -18,10 +18,10 @@ import { allowSleep, findGateway, keepAwake } from "./sprite.ts";
 import { isTileId, type TileStore } from "./tiles.ts";
 import type { TrialRoom } from "./trial.ts";
 
-const DEFAULT_MODEL = "moonshotai/kimi-k3.2-flash";
+const DEFAULT_MODEL = "openrouter/prime-intellect/intellect-4:free";
 const RUN_LIMIT_MINUTES = 10;
 const MAX_TRIES_PER_TILE = 3;
-// Plenty for a tile. Kimi models allow a million, which could use up an account's rate limit.
+// Plenty for a tile. Some models allow far more, which could use up an account's rate limit.
 const MAX_OUTPUT_TOKENS = 32_000;
 const SAMPLE_CHARACTERS = 6_000;
 const THINKING = "Thinking and writing";
@@ -231,27 +231,20 @@ export class Agent {
   }
 }
 
-/** Uses the Moonshot AI connector on a Sprite. Elsewhere, the logins Pi already has. */
+/** Uses the OpenRouter connector on a Sprite. Elsewhere, the logins Pi already has. */
 async function connectModel() {
   const [provider, ...rest] = (process.env.MODEL ?? DEFAULT_MODEL).split("/");
   const id = rest.join("/");
   const modelRuntime = await ModelRuntime.create();
-  const gateway = provider === "moonshotai" ? await findGateway("moonshot_ai") : undefined;
+  const gateway = provider === "openrouter" ? await findGateway("openrouter") : undefined;
   if (gateway) {
-    modelRuntime.registerProvider("moonshotai", { baseUrl: `${gateway}/v1` });
+    modelRuntime.registerProvider("openrouter", { baseUrl: `${gateway}/v1` });
     // Pi insists on a key. The gateway adds the real one.
-    await modelRuntime.setRuntimeApiKey("moonshotai", "sprites-gateway");
+    await modelRuntime.setRuntimeApiKey("openrouter", "sprites-gateway");
   }
-  const model = modelRuntime.getModel(provider!, id) ?? (id === "kimi-k3.2-flash" ? kimiFlash(modelRuntime) : undefined);
+  const model = modelRuntime.getModel(provider!, id);
   if (!model) throw new Error(`There is no model called ${provider}/${id}`);
   return { modelRuntime, model: { ...model, maxTokens: Math.min(model.maxTokens, MAX_OUTPUT_TOKENS) } };
-}
-
-/** Pi 1.12.0 doesn't list this model for Moonshot yet. It takes the same settings as Kimi K3. */
-function kimiFlash(modelRuntime: ModelRuntime) {
-  const k3 = modelRuntime.getModel("moonshotai", "kimi-k3");
-  const cost = { input: 0.3, output: 1.2, cacheRead: 0.006, cacheWrite: 0.3 };
-  return k3 && { ...k3, id: "kimi-k3.2-flash", name: "Kimi K3.2 Flash", cost };
 }
 
 /** Pi reports a failed model call as a message instead of throwing. */
