@@ -56,6 +56,13 @@ function refreshList() {
   for (const { id, isList } of board.tiles) if (isList) void shownTiles.get(id)?.refresh();
 }
 
+/** Goes by the person's own clock: they may be looking at a city where it's another time of day. */
+function greeting(hour) {
+  if (hour < 5) return "Still up?";
+  if (hour < 12) return "Good morning";
+  return hour < 18 ? "Good afternoon" : "Good evening";
+}
+
 /** The time in the city shown, wherever the page is opened. */
 const timeHere = (date) =>
   date.toLocaleTimeString("en-GB", { timeZone: board.home.timezone, hour: "2-digit", minute: "2-digit" });
@@ -72,6 +79,7 @@ async function refreshBoard() {
     delete document.documentElement.dataset.loading;
     showScreen();
     if (!board.home) return applyLook(board.look);
+    $("greeting").textContent = greeting(new Date().getHours());
     $("city").textContent = board.home.city;
     showCities();
     showPicture($("hero"), board.picture, "city");
