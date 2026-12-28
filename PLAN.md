@@ -4,7 +4,7 @@ Enter an address and a personal agent builds a dashboard for that city: time, we
 
 You can change anything by asking. The agent writes new tiles while you watch.
 
-**Status, 28 Dec 2026:** planning. No app code yet. Facts are marked **[tested]**, **[docs]** (read, not tried) or **[open]**.
+**Status, 28 Dec 2026:** the app works locally for London and Delhi. Nothing has run on a Sprite or used a real connector yet. Facts are marked **[tested]**, **[docs]** (read, not tried) or **[open]**.
 
 ## 1. Hackathon constraints
 
@@ -49,7 +49,7 @@ Time, weather, air quality, calendar and nearest departures. They work even if t
 
 ### Agent tiles (written by Pi, arriving one by one)
 1. **Scout.** Read the city's live numbers, then search for data sources and local events.
-2. **Rank.** Choose up to 5 tiles. Each has a size and a one-line reason the user can read, such as "Air is 9 times worse than London's today".
+2. **Rank.** Choose up to 5 tiles. Each has a size and a one-line reason the user can read, such as "Hour-by-hour pollution levels help with timing outdoor plans". It must stay true as the data refreshes.
 3. **Build.** Declare a data source and write one HTML file.
 4. **Test.** The server fetches the data, then the tile runs in the open page.
 5. **Repair.** Failures go back to Pi, at most 3 tries. A tile that still fails is dropped and never shown.
@@ -61,29 +61,29 @@ Time, weather, air quality, calendar and nearest departures. They work even if t
 - Every tile version is kept, so undo is instant.
 
 ### Tile format
+Each version is one JSON file that never changes, so undo only switches version numbers.
 ```jsonc
 {
   "id": "tube-status",
   "title": "Tube status",
-  "reason": "Two lines near you are part closed today",
-  "size": "wide",                     // small | wide | tall
-  "source": {
-    "url": "https://api.tfl.gov.uk/Line/Mode/tube/Status",
-    "refreshSeconds": 300,
-    "attribution": "Powered by TfL Open Data"
-  },
+  "reason": "Holiday closures affect lines near you until 29 December",
   "freshness": "live",                // live | scheduled | daily
-  "version": 3
-  // the HTML is stored beside this
+  "sourceUrl": "https://api.tfl.gov.uk/Line/Mode/tube/Status",
+  "sourceName": "Transport for London",
+  "refreshSeconds": 300,
+  "html": "…"
 }
 ```
-The tile reads its data through one small bridge: `dash.onData(fn)` receives it and `dash.ask(text)` sends a request to the agent. The bridge also reports errors.
+Size, pin and order belong to the dashboard, in `state.json`, with the user's preferences. The tile gets its data through one small bridge, `dash.onData(fn)`, which also reports errors.
+
+### Testing a tile
+The page finds the new tile when it polls, says it has started, draws it out of sight at full size, and reports errors, blank output, bad values or content that doesn't fit. No answer within 15 seconds means the tile froze. If no page is open, only the data is checked.
 
 **Honesty rule:** every tile shows its source and last update time. Transport says "live" or "scheduled", never a guess. Stale data is marked as stale.
 
 ## 4. What we learned about Pi core
 
-Tested locally with Pi **0.87.1**, which was already installed here. The current npm release is **1.12.0**, so repeat the test after pinning it.
+Tested locally with Pi **1.12.0**, the version we pin.
 
 ### Tested
 - **A gateway works as the model address.** `modelRuntime.registerProvider("anthropic", { baseUrl })` keeps Pi's built-in models and sends calls to `{baseUrl}/v1/messages?beta=true`.
@@ -91,6 +91,7 @@ Tested locally with Pi **0.87.1**, which was already installed here. The current
 - **The placeholder goes out as `x-api-key`, with no `Authorization` header.** Sprites gateways require that no `Authorization` header is sent. Whether the real one accepts a placeholder `x-api-key` is [open].
 - **`noTools: "builtin"` plus `customTools` leaves only our tools active.** Read, write, edit and bash are gone.
 - **The repair loop comes free.** When a tool throws, Pi sends the message to the model as a failed result and carries on. "Tile test failed: …" is all we need.
+- **A model that stops answering is only noticed by our own time limit** (10 minutes a run), so the page always shows a Stop button.
 - **Discovery can be switched off** with `DefaultResourceLoader`'s `noExtensions`, `noSkills`, `noPromptTemplates`, `noThemes` and `noContextFiles`, plus our own `systemPrompt`. The session ran with all of these set; still check the final prompt for stray local content.
 
 ### From the docs
@@ -112,14 +113,14 @@ await modelRuntime.setRuntimeApiKey("anthropic", "sprites-gateway"); // placehol
 const { session } = await createAgentSession({
   modelRuntime, model, resourceLoader, settingsManager, sessionManager,
   noTools: "builtin",
-  customTools: [searchWeb, trySource, saveTile, updateDashboard],
+  customTools: [trySource, saveTile, updateDashboard, searchWeb],
 });
 ```
 
 ### Pi's four tools
 | Tool | Does |
 |---|---|
-| `search_web` | Searches through a connector |
+| `search_web` | Searches through a connector. Only offered when Exa is connected |
 | `try_source` | Fetches a candidate URL through the safe fetcher and returns a sample |
 | `save_tile` | Stores a version, tests it, throws if it fails |
 | `update_dashboard` | Orders, resizes or removes tiles, and saves preferences the user stated |
@@ -132,8 +133,8 @@ The city's live numbers go straight into the prompt, so they need no tool.
 
 - **No shell, no file tools.** Agent-written code never runs on the server, only in the browser, inside a sealed frame.
 - **Safe fetcher.** HTTPS and GET only; blocks private addresses, `*.sprites.dev`, `*.sprites.app`, `*.internal` and the gateway host; rechecks after redirects; caps size and time.
-- **Sealed frames with no internet.** We start from Roam's frame rules but tighten them: Roam allows any `https:` connection, ours sets `connect-src 'none'` and allows only `data:` images. The page's own `frame-src 'self'` stops a tile navigating elsewhere with data.
-- **Calendar stays in our code.** Agent tiles, Pi's prompts and search queries never contain events. "Leave by 14:20" is calculated by the core.
+- **Sealed frames with no internet.** We start from Roam's frame rules but tighten them: Roam allows any `https:` connection, ours blocks every connection and allows only `data:` images. The page's own `frame-src 'self'` stops a tile navigating elsewhere with data. [tested] A hostile tile failed at all of these: fetching the internet or our server, images, scripts, WebSockets, storage, reading or moving the page, opening windows. An endless loop didn't slow the page.
+- **Calendar stays in our code.** Agent tiles, Pi's prompts and search queries never contain events.
 - **Read-only calendar use.** The server calls only `list_events`. Google offers a read-only scope (`calendar.events.readonly`); whether the connector lets us choose it is [open]. The connector's own policy can also limit which requests are allowed, so restrict it there too.
 - **The home address stays private.** Services get coordinates, search gets only the city name.
 - **The Sprite URL stays private.** A public demo, if we want one, is a separate Sprite with no calendar connector.
@@ -144,7 +145,7 @@ A Sprite network policy is a useful extra layer, but can't be the main one: an "
 
 - **Finding a connector:** `sprite-env connectors find <name>` returns its state and `connector.gateway_base_url`. `connector.usage_snippet` shows the request path. A connector with no access policy denies every Sprite.
 - **Background work doesn't keep a Sprite awake.** It sleeps after 30 idle seconds, even mid-build. Take a lease first: `sprite-env keep-awake --for 15m`.
-- **An open connection does keep it awake**, and costs money. So the page uses plain polling, with no streaming: every 2 seconds during a build, otherwise once a minute, and not at all when the tab is hidden.
+- **An open connection does keep it awake**, and costs money. So the page uses plain polling, with no streaming: every 1.5 seconds during a build, otherwise once a minute, and not at all when the tab is hidden.
 - **Register the server as a service** so it restarts and wakes on request: `sprite-env service register http --port 8080 --restart always -- …`.
 - **Restoring a checkpoint rolls back everything**, including preferences, and restarts the Sprite. Use our own tile versions for undo, and checkpoints only before risky deploys.
 - **Automations** can wake it on a schedule: a morning refresh before you get up.
@@ -164,7 +165,7 @@ All [docs]. Nothing has run on a Sprite yet.
 | Transport elsewhere | Transitous | [open] Needs a contact address in requests, open-source and non-commercial use, and credit |
 | Calendar | Google Calendar MCP `list_events`, through the connector | [open] |
 | Events | Web search, plus Ticketmaster (free key) | [open] |
-| Address to coordinates | To choose; check usage terms first | [open] |
+| Address to coordinates | Photon (OpenStreetMap data, fair use, no key). The user picks from up to 5 matches, because the first match can be wrong | [tested] |
 
 ## 8. Build order
 
@@ -173,14 +174,14 @@ Each step ends in something that works. If time runs out, stop after any step fr
 | # | Target | Step | Done when |
 |---|---|---|---|
 | 1 | Mon 28 | **Prove the risky parts on a Sprite** | Pi 1.12 calls Claude through the connector, and the server lists real calendar events |
-| 2 | Mon 28 | **Agent test** | From a script, Pi builds a working tile for London and one for Delhi |
-| 3 | Tue 29 | **Core dashboard** | A London address shows the five core tiles at the Sprite's URL |
-| 4 | Tue 29 | **Agent tiles in the page** | Tiles appear live, with reasons; a broken one is repaired or dropped |
-| 5 | Wed 30 | **Customise** | Add, remove, resize and undo work and survive a restart |
+| 2 | Mon 28 | **Agent test** (done) | From a script, Pi builds a working tile for London and one for Delhi |
+| 3 | Tue 29 | **Core dashboard** (local part done) | A London address shows the five core tiles at the Sprite's URL |
+| 4 | Tue 29 | **Agent tiles in the page** (done locally) | Tiles appear live, with reasons; a broken one is repaired or dropped |
+| 5 | Wed 30 | **Customise** (done locally) | Add, remove, resize and undo work and survive a restart |
 | 6 | Wed 30 | **Second city and design** | Delhi and Zermatt look clearly different from London |
 | 7 | Thu 31 | **Demo and submit** | Video, README, public repo, post, entry sent |
 
-**Cut first if late:** National Rail, morning refresh, "leave by" times, Zermatt.
+**Not built, add only if there is time:** National Rail, morning refresh, "leave by" times.
 **Fallback if step 2 fails:** Pi picks and ranks from tiles we write ourselves. It still decides what matters, but not how it looks.
 
 ### Tests that matter
@@ -195,24 +196,31 @@ One Node process, one direction of dependencies: `server` uses the modules below
 ```
 src/
   server.ts      routes, and starting a build
-  agent.ts       Pi session and its four tools (uses tiles, fetcher)
-  tiles.ts       saves and loads tiles, versions, preferences
+  agent.ts       Pi session and its tools
+  prompt.ts      what the agent is told
+  tiles.ts       tiles, versions, layout, preferences, undo
+  trial.ts       waits for the page to test a new tile
+  frame.ts       wraps a tile in its sealed frame
+  feeds.ts       caches tile data, keeps the last good copy
   fetcher.ts     the only code that fetches agent-chosen URLs
+  city.ts        address search, weather, air and nearby departures
   calendar.ts    today's events through the connector
-  city.ts        weather, air and nearby departures
+  sprite.ts      finds connectors, keeps the Sprite awake
 public/
   index.html, app.js, style.css
-  frame.js       the bridge inside each agent tile
+  frames.js      draws tiles and runs trials
+  theme.css      day and night colours, shared with tiles
+  tile.css, bridge.js   placed inside each agent tile
 data/            plain files, not in git
-  preferences.json
-  tiles/<id>/<version>.json + .html
+  state.json
+  tiles/<city>/<id>/<version>.json
 ```
 
 ### Stack
 - Node 22.19+ runs the TypeScript directly, so there is no build step.
 - Node's own HTTP server and plain browser JavaScript, no frameworks.
 - Plain files, no database: one user, a few dozen tiles, and easy to inspect.
-- Pi is the only planned runtime dependency, pinned to an exact version.
+- Two runtime dependencies: Pi, pinned to an exact version, and `typebox`, which Pi uses to describe tools.
 - Keep Roam's MIT notice with any code adapted from it.
 
 Add something heavier only when one of these stops being enough.

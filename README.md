@@ -31,7 +31,11 @@ Then open http://localhost:8080.
 | `HOST`, `PORT` | Where to listen. **There is no login, so only listen publicly behind a private Sprite URL** | `127.0.0.1`, `8080` |
 | `DATA_DIR` | Where tiles and preferences are saved | `data` |
 
-On a Sprite, the `anthropic` connector is used automatically, and `exa` adds web search. Elsewhere, the model uses the logins you already have in Pi.
+On a Sprite, the `anthropic` connector is used automatically, and `exa` adds web search. Elsewhere, the model uses the logins you already have in Pi. To run it there as a service (not tried on a real Sprite yet):
+
+```bash
+sprite-env service register http --port 8080 --restart always -- env HOST=0.0.0.0 npm start
+```
 
 ```bash
 npm test
