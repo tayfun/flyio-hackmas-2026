@@ -67,6 +67,10 @@ The agent picks a design as data: colours for day and night, title font, pattern
 
 Preferences and designs stay in that one file. A vector database (Pinecone) or file service (Box) would add a network call to look up a short list we always read in full.
 
+### Photos
+- **City and tile titles:** the agent names a Wikipedia article, such as "Thames Barrier", and `src/pictures.ts` finds its main photo. Only freely licensed ones, with a link to the photographer. No key, works for any city, and a missing photo never holds up a tile.
+- **Inside a tile:** events and news often come with photos. The frame has no internet, so the tile writes `<img data-src="...">` and the page fetches it through `/tile-image`. The server only passes on addresses that are in the tile's data, so a tile can't put something private in an address. Private tiles get none.
+
 ### Speed
 Built-in tiles show at once, before the agent starts. Nearly all other time is the model writing, so the prompt asks for few rounds and short code. On 28 Dec, a fresh London build showed the page in 0.4 s, the first new tile at 26 s and finished at 57 s.
 
@@ -220,6 +224,7 @@ src/
   design.ts      turns a design into readable CSS variables
   tiles.ts       tiles, versions, layout, preferences, undo
   trial.ts       waits for the page to test a new tile
+  pictures.ts    finds photos on Wikipedia
   frame.ts       wraps a tile in its sealed frame
   feeds.ts       data for tiles: public URLs and home: sources, cached
   fetcher.ts     the only code that fetches agent-chosen URLs

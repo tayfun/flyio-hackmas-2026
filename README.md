@@ -9,6 +9,7 @@ Built for [Fly.io Hack-mas 2026](https://fly.io/hackmas). It runs on a [Fly Spri
 - The agent is [Pi](https://github.com/earendil-works/pi) with only our own tools and no shell. It finds a public data source, writes a small HTML tile, and saves it.
 - Every new tile is drawn out of sight in your open page first. If it breaks, overflows or shows bad values, the agent gets the reason and tries again.
 - Tiles run in sealed frames with no internet access. The agent can restyle your calendar tile, but only ever sees an invented example of its data.
+- Photos of the city and of each tile's subject, and tiles you can read at a glance.
 - Each city gets its own design. Ask for another look, such as "dark, neon, retro arcade", and it's remembered for the next city too.
 - Everything can be checked: each tile links to its source, and listed items link to their own pages.
 - Drag a tile where you want it. The others make way.
