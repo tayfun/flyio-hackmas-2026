@@ -144,7 +144,7 @@ A Sprite network policy is a useful extra layer, but can't be the main one: an "
 ## 6. What we learned about Sprites
 
 - **Finding a connector:** `sprite-env connectors find <name>` returns its state and `connector.gateway_base_url`. `connector.usage_snippet` shows the request path. A connector with no access policy denies every Sprite.
-- **Background work doesn't keep a Sprite awake.** It sleeps after 30 idle seconds, even mid-build. Take a lease first: `sprite-env keep-awake --for 15m`.
+- **Background work doesn't keep a Sprite awake.** It sleeps after 30 idle seconds, even mid-build. Take a lease first with `sprite-env keep-awake --for 15m`, and end it with `--release` when the work is done, or the Sprite stays awake (and billed) for the rest of it.
 - **An open connection does keep it awake**, and costs money. So the page uses plain polling, with no streaming: every 1.5 seconds during a build, otherwise once a minute, and not at all when the tab is hidden.
 - **Register the server as a service** so it restarts and wakes on request: `sprite-env service register http --port 8080 --restart always -- …`.
 - **Restoring a checkpoint rolls back everything**, including preferences, and restarts the Sprite. Use our own tile versions for undo, and checkpoints only before risky deploys.

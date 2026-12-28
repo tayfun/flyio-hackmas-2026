@@ -20,6 +20,10 @@ export async function keepAwake(minutes: number): Promise<void> {
   await spriteEnv("keep-awake", "--for", `${minutes}m`);
 }
 
+export async function allowSleep(): Promise<void> {
+  await spriteEnv("keep-awake", "--release");
+}
+
 async function spriteEnv(...args: string[]): Promise<string | undefined> {
   try {
     return (await run("sprite-env", args)).stdout;

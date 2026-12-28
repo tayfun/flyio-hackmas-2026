@@ -14,7 +14,7 @@ import { Type } from "typebox";
 import type { Home } from "./city.ts";
 import { fillUrl, readFeed } from "./feeds.ts";
 import { type CityFacts, describeSituation, SYSTEM_PROMPT } from "./prompt.ts";
-import { findGateway, keepAwake } from "./sprite.ts";
+import { allowSleep, findGateway, keepAwake } from "./sprite.ts";
 import { isTileId, type TileStore } from "./tiles.ts";
 import type { TrialRoom } from "./trial.ts";
 
@@ -81,6 +81,7 @@ export class Agent {
       this.#session = undefined;
       this.#store.dropUnusedCheckpoint();
       this.#status = "";
+      await allowSleep();
     }
   }
 
