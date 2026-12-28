@@ -50,6 +50,7 @@ async function getBoard() {
   const weather = await readWeather(home).catch(() => undefined); // only sets the colours
   return {
     home,
+    homes: store.homes,
     look: lookOf(store.design, weather?.isDay === false ? "night" : "day"),
     picture: store.design?.picture ?? home.city,
     tiles: store.placements.map(describe),
@@ -102,6 +103,12 @@ function areCells(places: unknown): places is Places {
   return typeof places === "object" && places !== null && Object.values(places).every((place) => isCell(place?.x) && isCell(place?.y));
 }
 
+function openCity(home: Home): void {
+  if (agent.activity.busy) throw new UserError("The agent is still busy. Stop it or wait before changing city");
+  agent.dismiss(); // its answer was about the other city
+  store.setHome(home);
+}
+
 type Handler = (input: any) => unknown;
 
 const getRoutes: Record<string, Handler> = {
@@ -113,15 +120,20 @@ const getRoutes: Record<string, Handler> = {
 
 const postRoutes: Record<string, Handler> = {
   "/api/home": async ({ label, city, country, lat, lon }) => {
-    if (agent.activity.busy) throw new UserError("Stop the agent before moving to another city");
     if (![label, city, country].every((text) => typeof text === "string") || !Number.isFinite(lat) || !Number.isFinite(lon)) {
       throw new UserError("That isn't an address");
     }
     const place = { label, city, country, lat, lon };
     const { timezone } = await getWeather(place);
-    store.setHome({ ...place, timezone });
+    openCity({ ...place, timezone });
     if (needsBuild()) await startAgent(FIRST_BUILD, false);
   },
+  "/api/city/open": ({ label }) => {
+    const home = store.homes.find((one) => one.label === label);
+    if (!home) throw new UserError("That city is no longer in your list");
+    openCity(home);
+  },
+  "/api/city/remove": ({ label }) => store.forgetHome(String(label)),
   "/api/build": () => startAgent(FIRST_BUILD, false),
   "/api/ask": ({ text }) => {
     if (typeof text !== "string" || !text.trim()) throw new UserError("Say what you'd like to change");

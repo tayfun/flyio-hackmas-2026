@@ -125,3 +125,16 @@ test("what the agent did is kept for each city, and undo leaves it alone", () =>
   store.setHome(delhi);
   assert.deepEqual(store.runs, []);
 });
+
+test("cities stay in the list with their own tiles, until removed", () => {
+  const { folder, store } = newStore();
+  store.show("bus", store.addVersion(tile("bus")), "small");
+  store.setHome(delhi);
+  assert.deepEqual(store.homes, [london, delhi]);
+  store.forgetHome("Delhi"); // the one shown stays
+  store.setHome({ ...london, label: "Baker Street, London" }); // another address in the same city
+  assert.deepEqual(store.homes.map(({ label }) => label), ["Baker Street, London", "Delhi"]);
+  assert.equal(store.placements[0]?.id, "bus");
+  store.forgetHome("Delhi");
+  assert.equal(new TileStore(folder).homes.length, 1);
+});

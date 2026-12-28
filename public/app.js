@@ -53,10 +53,12 @@ async function refreshBoard() {
     showScreen();
     if (!board.home) return applyLook(board.look);
     $("city").textContent = board.home.city;
+    showCities();
     showPicture($("hero"), board.picture, "city");
     showAgent(board.agent);
     if ($("history").open) void showHistory();
     if (!grid.isBusy && !isRevealing) {
+      if (known.home !== board.home.label) clearTiles(); // the same tiles, but about another place
       applyLook(board.look);
       showTiles(board.tiles);
       grid.show(board.tiles, board.places);
@@ -76,6 +78,7 @@ function showScreen() {
   $("setup").hidden = !isSetup;
   $("dashboard").hidden = isSetup;
   $("close-setup").hidden = !board.home;
+  $("setup-title").textContent = board.home ? "Which city?" : "Where do you live?";
 }
 
 /** Tiles added while someone is watching. Not the ones that were there when the page opened or the city changed. */
@@ -88,6 +91,39 @@ async function revealNewTiles() {
   await reveal(added.map((id) => shownTiles.get(id).element));
   isRevealing = false;
   void refreshBoard(); // what changed in the meantime
+}
+
+function showCities() {
+  const { home, homes, agent } = board;
+  const button = (label, onClick, ...content) => {
+    const element = document.createElement("button");
+    element.append(...content);
+    element.ariaLabel = label;
+    element.disabled = agent.busy;
+    element.addEventListener("click", onClick);
+    return element;
+  };
+  const line = (tag, text) => Object.assign(document.createElement(tag), { textContent: text });
+  const item = (one) => {
+    const isCurrent = one.label === home.label;
+    const time = new Date().toLocaleTimeString("en-GB", { timeZone: one.timezone, hour: "2-digit", minute: "2-digit" });
+    const open = button(`${one.city}, ${time}`, () => {
+      $("cities").hidePopover();
+      if (!isCurrent) void change("/api/city/open", { label: one.label });
+    }, line("b", one.city), line("time", time), line("small", one.label));
+    if (isCurrent) open.ariaCurrent = "true";
+    const element = document.createElement("li");
+    element.append(open);
+    if (!isCurrent) element.append(button(`Remove ${one.city}`, () => change("/api/city/remove", { label: one.label }), "✕"));
+    return element;
+  };
+  // Only when something changed, so a button doesn't go away under the mouse.
+  const key = JSON.stringify([home.label, homes, agent.busy, timeHere(new Date())]);
+  if ($("cities").dataset.shown === key) return;
+  $("cities").dataset.shown = key;
+  $("city-list").replaceChildren(...homes.map(item));
+  $("add-city").disabled = agent.busy;
+  $("cities-busy").hidden = !agent.busy;
 }
 
 function showAgent({ busy, status, reply }) {
@@ -251,7 +287,6 @@ async function chooseHome(home) {
   $("find-message").textContent = "Setting up your dashboard…";
   try {
     await call("/api/home", home);
-    clearTiles();
     closeSetup();
     await refreshBoard();
   } catch (error) {
@@ -285,7 +320,13 @@ $("history").addEventListener("click", ({ target }) => {
   if (target === $("history")) $("history").close(); // outside the box
 });
 $("build").addEventListener("click", () => change("/api/build"));
-$("move").addEventListener("click", () => {
+$("cities").addEventListener("beforetoggle", () => {
+  const { left, bottom } = $("city").getBoundingClientRect();
+  $("cities").style.left = `${left + scrollX}px`;
+  $("cities").style.top = `${bottom + scrollY + 8}px`;
+});
+$("add-city").addEventListener("click", () => {
+  $("cities").hidePopover();
   isChangingHome = true;
   showScreen();
   $("address").focus();
@@ -301,7 +342,7 @@ function closeSetup() {
   $("matches").replaceChildren();
   $("find-message").textContent = "";
   showScreen();
-  $("move").focus();
+  $("city").focus();
 }
 
 document.addEventListener("visibilitychange", () => {

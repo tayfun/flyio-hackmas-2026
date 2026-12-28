@@ -48,7 +48,8 @@ type Arrangement = {
 /** One time the agent worked: what it was asked, what it did and what it answered. */
 export type Run = { at: string; request: string; steps: string[]; reply: string };
 type Checkpoint = Arrangement & { preferences: string[] };
-type Board = Arrangement & { history: Checkpoint[]; runs?: Run[] };
+/** `home` is the address in this city. Without one, the city is not in the person's list. */
+type Board = Arrangement & { home?: Home; history: Checkpoint[]; runs?: Run[] };
 type State = { home?: Home; preferences: string[]; boards: Record<string, Board> };
 
 const HISTORY_LIMIT = 20;
@@ -65,6 +66,7 @@ export class TileStore {
     } catch (error) {
       if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
     }
+    if (this.home) this.#board.home = this.home; // saved before there was a list of cities
   }
 
   get home(): Home | undefined {
@@ -107,9 +109,23 @@ export class TileStore {
     return this.#board.history.length > 0;
   }
 
+  /** The person's cities, one address in each. */
+  get homes(): Home[] {
+    return Object.values(this.#state.boards).flatMap(({ home }) => home ?? []);
+  }
+
   /** Each city keeps its own board, so going back to one is instant. */
   setHome(home: Home): void {
     this.#state.home = home;
+    this.#board.home = home;
+    this.#save();
+  }
+
+  /** Takes a city off the list. Its board is kept, for when it's added again. */
+  forgetHome(label: string): void {
+    for (const board of Object.values(this.#state.boards)) {
+      if (board.home?.label === label && label !== this.home?.label) delete board.home;
+    }
     this.#save();
   }
 

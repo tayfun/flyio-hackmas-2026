@@ -11,7 +11,7 @@
   <body>
     <main id="setup" hidden>
       <button id="close-setup" class="quiet" aria-label="Back to your dashboard" title="Back to your dashboard (Esc)" hidden>✕</button>
-      <h1>Where do you live?</h1>
+      <h1 id="setup-title">Where do you live?</h1>
       <p>Your dashboard is built around this address.</p>
       <form id="find">
         <label for="address" class="sr-only">Address</label>
@@ -26,8 +26,7 @@
     <div id="dashboard" hidden>
       <div id="hero" class="photo">
         <header>
-          <h1 id="city"></h1>
-          <button id="move" class="link">Change address</button>
+          <h1><button id="city" popovertarget="cities" title="Change city"></button></h1>
           <button id="open-history" class="link">History</button>
         </header>
 
@@ -48,6 +47,12 @@
 
       <main id="tiles"></main>
       <p class="fine">Weather and air quality by Open-Meteo.com (CC BY 4.0). London transport: powered by TfL Open Data.</p>
+    </div>
+
+    <div id="cities" popover>
+      <ul id="city-list"></ul>
+      <button id="add-city">+ Add a city</button>
+      <p id="cities-busy">You can change city when the agent is done, or stop it first.</p>
     </div>
 
     <dialog id="history" aria-labelledby="history-title">

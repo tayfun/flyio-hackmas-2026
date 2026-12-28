@@ -76,7 +76,32 @@ form { display: flex; gap: 8px; }
 /* Top line */
 #dashboard { max-width: 1280px; margin: 0 auto; }
 header { display: flex; align-items: baseline; gap: 14px; margin-bottom: 14px; }
-#city { font-size: clamp(30px, 4.5vw, 46px); line-height: 1.1; letter-spacing: -0.02em; }
+#city { padding: 0; color: inherit; background: none; border: 0; font: inherit; font-size: clamp(30px, 4.5vw, 46px); line-height: 1.1; letter-spacing: -0.02em; text-align: left; text-shadow: inherit; }
+#city::after { content: ""; display: inline-block; width: 0.22em; height: 0.22em; margin: 0 0.1em 0.2em 0.35em; border: solid currentColor; border-width: 0 0.07em 0.07em 0; rotate: 45deg; opacity: 0.8; }
+#city:hover::after { opacity: 1; translate: 0 0.07em; }
+
+/* City menu. app.js puts it under the city's name. */
+#cities {
+  position: absolute;
+  inset: auto;
+  width: min(360px, calc(100vw - 72px));
+  margin: 0;
+  padding: 8px;
+  color: var(--ink);
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: min(var(--radius), 16px);
+  box-shadow: 0 16px 44px rgb(0 0 0 / 0.35);
+}
+#cities li { display: flex; align-items: center; }
+#cities button { padding: 9px 12px; color: inherit; background: none; border-radius: min(var(--radius), 10px); text-align: left; }
+#cities button:not(:disabled):hover, #cities [aria-current] { background: color-mix(in srgb, var(--accent) 16%, transparent); }
+#cities li button:first-child { flex: 1; min-width: 0; display: grid; grid-template-columns: 1fr auto; column-gap: 12px; }
+#cities li button + button { flex: none; width: 36px; padding: 9px 0; color: var(--muted); font-weight: 400; text-align: center; }
+#cities :is(small, time) { color: var(--muted); font-weight: 400; }
+#cities small { grid-column: 1 / -1; font-size: 13px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+#add-city { width: 100%; margin-top: 4px; }
+#cities-busy { padding: 6px 12px; color: var(--muted); font-size: 13px; }
 
 /* Photos, darkened enough for white text on any of them. The accents show until one has loaded. */
 .photo {
