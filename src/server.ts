@@ -66,7 +66,11 @@ async function startAgent(request: string, askedByUser: boolean): Promise<void> 
   const home = requireHome();
   if (askedByUser && (await agent.steer(request))) return;
   if (agent.activity.busy) throw new UserError("The agent is still busy. Try again in a moment");
-  const [weather, air, stops] = await Promise.all([getWeather(home), getAir(home), getDepartures(home)]);
+  const [weather, air, stops] = await Promise.all([
+    getWeather(home),
+    getAir(home),
+    getDepartures(home).catch(() => undefined), // useful to the agent, but not worth failing for
+  ]);
   void agent.run({ home, facts: { weather, air, stops }, request, askedByUser });
 }
 

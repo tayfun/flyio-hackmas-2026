@@ -126,7 +126,7 @@ async function getLondonDepartures({ lat, lon }: Home): Promise<Stop[]> {
     ...stopPoints.filter((point: any) => !isStation(point)).slice(0, 4),
   ];
 
-  const stops = await Promise.all(
+  const answers = await Promise.allSettled(
     nearest.map(async (point): Promise<Stop> => {
       const arrivals = await getJson(`https://api.tfl.gov.uk/StopPoint/${point.id}/Arrivals`);
       return {
@@ -144,5 +144,8 @@ async function getLondonDepartures({ lat, lon }: Home): Promise<Stop[]> {
       };
     }),
   );
+  // One slow stop must not hide the others.
+  const stops = answers.flatMap((answer) => (answer.status === "fulfilled" ? [answer.value] : []));
+  if (!stops.length && answers.length) throw new Error("No stop near home answered");
   return stops.filter((stop) => stop.departures.length > 0).slice(0, MAX_STOPS);
 }

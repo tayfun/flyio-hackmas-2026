@@ -50,7 +50,7 @@ export function describeSituation(home: Home, facts: CityFacts, tiles: ShownTile
     `Local time: ${localTime}`,
     `Weather: ${JSON.stringify(weather)}`,
     `Air quality: ${JSON.stringify(air)}`,
-    stops ? `Departures shown within 500 m: ${stops.map(({ name, mode }) => `${name} [${mode}]`).join("; ") || "none right now"}` : "Departures: no source for this city yet",
+    stops ? `Departures shown within 500 m: ${stops.map(({ name, mode }) => `${name} [${mode}]`).join("; ") || "none right now"}` : "Departures: none available",
     `Preferences: ${preferences.join("; ") || "none yet"}`,
     `Tiles now: ${tiles.length ? JSON.stringify(tiles) : "none"}`,
   ].join("\n");
