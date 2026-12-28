@@ -4,14 +4,14 @@ Enter an address and a personal agent builds a dashboard for that city: time, we
 
 You can change anything by asking. The agent writes new tiles while you watch.
 
-**Status, 28 Dec 2026:** the app works locally for London and Delhi. It also runs on the Sprite `life-dashboard`, with a mock calendar and a free model through the OpenRouter connector. The agent hasn't built a tile there yet: the model's free pool, shared by all its users, was busy on every try. Facts are marked **[tested]**, **[docs]** (read, not tried) or **[open]**.
+**Status, 28 Dec 2026:** the app works locally for London and Delhi. It also runs on the Sprite `life-dashboard`, with a mock calendar and Claude Opus 5.6 (low effort) through the Anthropic connector, and the agent builds London tiles there. Facts are marked **[tested]**, **[docs]** (read, not tried) or **[open]**.
 
 ## 1. Hackathon constraints
 
 | Rule | How we meet it |
 |---|---|
 | Runs on a Fly Sprite | The web app and the agent both live on one Sprite |
-| Uses at least one Sprites connector | OpenRouter, for the model. Google Workspace too, if it becomes available |
+| Uses at least one Sprites connector | Anthropic, for the model. Google Workspace too, if it becomes available |
 | Built 26 Dec to 1 Jan | All code is written in this window |
 | Code link, public demo post tagging @flydotio, 1–2 sentence description | Last milestone |
 
@@ -40,7 +40,7 @@ Browser                        Sprite (Node server)                 Outside
 │  ┌─────────────┐  │  frame   │                          │
 │  │ agent tile  │◄─┼──────────│ Tile store               │
 │  │ (sealed)    │  │  errors  │        ▲                 │
-│  └─────────────┘──┼─────────►│ Pi session, 4 own tools  │──► OpenRouter (connector)
+│  └─────────────┘──┼─────────►│ Pi session, 4 own tools  │──► Anthropic (connector)
 └───────────────────┘          └──────────────────────────┘──► web search (connector)
 ```
 
@@ -86,9 +86,9 @@ The page finds the new tile when it polls, says it has started, draws it out of 
 Tested locally with Pi **1.12.0**, the version we pin.
 
 ### Tested
-- **A gateway works as the model address.** `modelRuntime.registerProvider("openrouter", { baseUrl: gateway + "/v1" })` keeps Pi's built-in models and sends calls to `{baseUrl}/chat/completions`.
-- **Pi refuses to start without a key**, even when the gateway doesn't need one. A placeholder fixes it: `setRuntimeApiKey("openrouter", "sprites-gateway")`.
-- **The placeholder goes out as an `Authorization` header.** Fly's docs say to send none. The Moonshot and OpenRouter gateways both accept it.
+- **A gateway works as the model address.** `modelRuntime.registerProvider("anthropic", { baseUrl: gateway })` keeps Pi's built-in models and sends calls to `{baseUrl}/v1/messages`. For OpenRouter, add `/v1` to the address.
+- **Pi refuses to start without a key**, even when the gateway doesn't need one. A placeholder fixes it: `setRuntimeApiKey("anthropic", "sprites-gateway")`.
+- **The placeholder goes out as a real key would.** Fly's docs say to send none, but the Anthropic, Moonshot and OpenRouter gateways all accept it.
 - **Pi asks for the model's full output limit**, often 100,000 tokens or more, so we cap it at 32,000.
 - **`noTools: "builtin"` plus `customTools` leaves only our tools active.** Read, write, edit and bash are gone.
 - **The repair loop comes free.** When a tool throws, Pi sends the message to the model as a failed result and carries on. "Tile test failed: …" is all we need.
@@ -108,8 +108,8 @@ Tested locally with Pi **1.12.0**, the version we pin.
 ### Session setup (the shape that passed the test)
 ```ts
 const modelRuntime = await ModelRuntime.create({ authPath, modelsPath });
-modelRuntime.registerProvider("openrouter", { baseUrl: `${gateway}/v1` });
-await modelRuntime.setRuntimeApiKey("openrouter", "sprites-gateway"); // placeholder, not a secret
+modelRuntime.registerProvider("anthropic", { baseUrl: gateway });
+await modelRuntime.setRuntimeApiKey("anthropic", "sprites-gateway"); // placeholder, not a secret
 
 const { session } = await createAgentSession({
   modelRuntime, model, resourceLoader, settingsManager, sessionManager,
@@ -235,7 +235,7 @@ Add something heavier only when one of these stops being enough.
 1. ~~Create a Fly.io account and Sprite.~~ Done: `life-dashboard`.
 2. Create a Google account for the demo with invented events.
 3. Set up the [Google Workspace connector](https://fly.io/sprites/ecosystem/) with that account, and grant the Sprite access. Only the account that created the Google client can connect, so judges can't link their own.
-4. ~~Allow `life-dashboard` in the OpenRouter connector's access settings.~~ Done. The free model allows 20 requests a minute and 50 a day; buying $10 of OpenRouter credit once raises that to 1,000 a day.
+4. ~~Connect a model.~~ Done, with the Anthropic connector. Free INTELLECT-4 (OpenRouter) and Gemini Helium were both too busy to answer on 28 Dec.
 5. Optional: a search connector (Exa or Parallel), and a Ticketmaster key.
 
 Secrets go straight into the Fly dashboard, never into this repo or a chat.
