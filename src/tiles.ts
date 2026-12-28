@@ -51,7 +51,7 @@ export type Run = { at: string; request: string; steps: string[]; reply: string 
 type Checkpoint = Arrangement & { preferences: string[] };
 /** `home` is the address in this city. Without one, the city is not in the person's list. */
 type Board = Arrangement & { home?: Home; history: Checkpoint[]; runs?: Run[] };
-type State = { home?: Home; preferences: string[]; boards: Record<string, Board> };
+type State = { home?: Home; name?: string; preferences: string[]; boards: Record<string, Board> };
 
 const HISTORY_LIMIT = 20;
 const RUN_LIMIT = 50;
@@ -68,6 +68,16 @@ export class TileStore {
 
   get home(): Home | undefined {
     return this.#state.home;
+  }
+
+  /** What the person wants to be called, if they said so. */
+  get name(): string | undefined {
+    return this.#state.name;
+  }
+
+  setName(name: string): void {
+    this.#state.name = name.trim() || undefined;
+    this.#save();
   }
 
   get preferences(): readonly string[] {

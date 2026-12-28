@@ -65,6 +65,17 @@ test("each city keeps its own board, and everything survives a restart", () => {
   assert.equal(reopened.placements[0]?.id, "tube");
 });
 
+test("the name is the same in every city, survives undo and a restart, and can be forgotten", () => {
+  const { folder, store } = newStore();
+  store.checkpoint();
+  store.setName(" Sam ");
+  store.undo();
+  store.setHome(delhi);
+  assert.equal(new TileStore(folder).name, "Sam");
+  store.setName("");
+  assert.equal(new TileStore(folder).name, undefined);
+});
+
 test("built-in tiles can be changed, removed and undone like any other", () => {
   const store = new TileStore(mkdtempSync(join(tmpdir(), "tiles-")));
   store.setHome(london);

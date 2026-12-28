@@ -68,6 +68,7 @@ async function getBoard() {
   return {
     home,
     homes: store.homes,
+    name: store.name,
     look: await currentLook(),
     picture: store.design?.picture ?? home.city,
     tiles: store.placements.map(describe),

@@ -142,7 +142,7 @@ export class Agent {
       const { title, reason, sourceUrl } = this.#store.read(placement.id, placement.version);
       return { ...placement, title, reason, sourceUrl };
     });
-    return describeSituation(home, facts, tiles, this.#store.design, this.#store.preferences, list.items);
+    return describeSituation(home, facts, tiles, this.#store.design, this.#store.name, this.#store.preferences, list.items);
   }
 
   async #createSession(task: Task): Promise<Session> {
@@ -247,7 +247,7 @@ export class Agent {
     const updateDashboard = defineTool({
       name: "update_dashboard",
       label: "Update the dashboard",
-      description: "Orders, resizes, removes or restores tiles, sets their photos, and saves lasting preferences the person has stated.",
+      description: "Orders, resizes, removes or restores tiles, sets their photos, and saves the person's name and lasting preferences when they state them.",
       executionMode: "sequential",
       parameters: Type.Object({
         order: Type.Optional(Type.Array(Type.String(), { description: "Every tile id, in the order to show them" })),
@@ -266,11 +266,12 @@ export class Agent {
         pictures: Type.Optional(
           Type.Array(Type.Object({ id: Type.String(), picture: Type.String({ maxLength: 100, description: `${PICTURE}. Empty for no photo` }) })),
         ),
+        name: Type.Optional(Type.String({ maxLength: 40, description: "What the person asked to be called. The page greets them with it. Empty to forget it" })),
         preferences: Type.Optional(
           Type.Array(Type.String({ maxLength: 120 }), { maxItems: 20, description: "The full new list. Only what the person said" }),
         ),
       }),
-      execute: async (_id, { order, remove = [], restore = [], resize = [], pictures = [], preferences }) => {
+      execute: async (_id, { order, remove = [], restore = [], resize = [], pictures = [], name, preferences }) => {
         this.#startStep("Arranging the dashboard");
         const fixed = [...remove, ...restore, ...[...resize, ...pictures].map(({ id }) => id)].filter((id) => !mayChange(id));
         if (fixed.length) throw new Error(`Only the person can change ${fixed.join(", ")}. Leave them as they are`);
@@ -279,7 +280,7 @@ export class Agent {
         if (unavailable.length) throw new Error(`Not available in this city: ${unavailable.join(", ")}`);
         const missing = [...remove, ...[...resize, ...pictures].map(({ id }) => id)].filter((id) => !find(id));
         if (missing.length) throw new Error(`Not on the dashboard: ${missing.join(", ")}`);
-        if (preferences && !askedByUser) throw new Error("Only the person can change preferences");
+        if ((preferences || name !== undefined) && !askedByUser) throw new Error("Only the person can change their name and preferences");
         for (const id of remove) this.#store.remove(id);
         for (const { id, version, size } of restorable) if (restore.includes(id)) this.#store.show(id, version, size);
         for (const { id, size } of resize) this.#store.resize(id, size);
@@ -288,6 +289,7 @@ export class Agent {
         const isArranged = this.#store.placements.some(({ pinned }) => pinned);
         if (order && askedByUser) this.#store.reorder(order);
         else if (order && !isArranged) this.#store.reorder([...BUILT_IN_IDS, ...order]);
+        if (name !== undefined) this.#store.setName(name);
         if (preferences) this.#store.setPreferences(preferences);
         return reply(`Done.${await withoutPhoto(pictures.map(({ picture }) => picture).filter(Boolean))}`);
       },

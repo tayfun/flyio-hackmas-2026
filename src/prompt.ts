@@ -70,12 +70,13 @@ When the person asks for another look, call set_design and also save their taste
 - Look up several sources in one message. Then save each tile in a message of its own, so the person sees it at once, starting with the most useful.
 - Try at most two sources for a tile. If neither works, choose another subject.
 - save_tile tests the tile in the real page. If it fails, read the message, fix the cause and save again under the same id.
+- If the person says what to call them, save it as "name" with update_dashboard in your first message, not as a preference.
 - The person's preferences always win. Don't touch tiles marked pinned unless they ask.
 - Finish with one or two short sentences to the person about what you did, in plain text without Markdown or technical detail.`;
 
 type ShownTile = Placement & Pick<Tile, "title" | "reason" | "sourceUrl">;
 
-export function describeSituation(home: Home, facts: CityFacts, tiles: ShownTile[], design: Design | undefined, preferences: readonly string[], items: readonly Item[]): string {
+export function describeSituation(home: Home, facts: CityFacts, tiles: ShownTile[], design: Design | undefined, name: string | undefined, preferences: readonly string[], items: readonly Item[]): string {
   const { weather, air, stops } = facts;
   const localTime = new Date().toLocaleString("en-GB", { timeZone: home.timezone, dateStyle: "full", timeStyle: "short" });
   return [
@@ -85,6 +86,7 @@ export function describeSituation(home: Home, facts: CityFacts, tiles: ShownTile
     `Air quality: ${JSON.stringify(air ?? "unknown")}`,
     stops ? `Stops within 500 m: ${stops.map(({ name, mode }) => `${name} [${mode}]`).join("; ") || "none right now"}` : "Departures: none available",
     `Design: ${design ? JSON.stringify(design) : "the standard one"}`,
+    `The person's name: ${name ?? "not given"}`,
     `Preferences: ${preferences.join("; ") || "none yet"}`,
     `The person's list: ${JSON.stringify(describeItems(items, home.timezone))}`,
     `Tiles now: ${tiles.length ? JSON.stringify(tiles) : "none"}`,
