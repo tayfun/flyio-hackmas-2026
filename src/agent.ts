@@ -29,6 +29,7 @@ const MAX_TRIES_PER_TILE = 2;
 const MAX_OUTPUT_TOKENS = 32_000;
 const SAMPLE_CHARACTERS = 6_000;
 const THINKING = "Thinking and writing";
+const STOPPED = "Stopped. The tiles finished so far are kept.";
 
 const oneOf = <T extends string>(values: readonly T[]) => Type.Union(values.map((value) => Type.Literal(value)));
 
@@ -41,6 +42,7 @@ export class Agent {
   readonly #store: TileStore;
   readonly #trials: TrialRoom;
   #session?: Session;
+  #isStopped = false;
   #status = "";
   #reply = "";
   #run?: Run;
@@ -79,6 +81,7 @@ export class Agent {
   }
 
   async stop(): Promise<void> {
+    this.#isStopped = true; // also when it's only getting ready
     await this.#session?.abort();
   }
 
@@ -87,6 +90,7 @@ export class Agent {
     if (this.#status) throw new Error("The agent is already working");
     this.#status = THINKING;
     this.#reply = "";
+    this.#isStopped = false;
     const run: Run = {
       at: new Date().toISOString(),
       request: task.askedByUser ? task.request : "Build the first tiles",
@@ -103,6 +107,10 @@ export class Agent {
         keepAwake(RUN_LIMIT_MINUTES + 5),
       ]);
       this.#session = session;
+      if (this.#isStopped) {
+        this.#reply = STOPPED;
+        return;
+      }
       session.subscribe((event) => {
         if (event.type === "tool_execution_end") this.#status = THINKING;
       });
@@ -358,7 +366,7 @@ async function connectModel() {
 function findError(session: Session): string | undefined {
   const last = session.messages.at(-1);
   if (last?.role !== "assistant") return undefined;
-  if (last.stopReason === "aborted") return "Stopped. The tiles finished so far are kept.";
+  if (last.stopReason === "aborted") return STOPPED;
   if (last.stopReason === "error") {
     console.error("Model error:", last.errorMessage);
     if (/\b(402|429)\b/.test(last.errorMessage ?? "")) {
