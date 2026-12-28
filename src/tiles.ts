@@ -5,6 +5,7 @@
 
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
+import { builtInPlacements, readBuiltIn } from "./built-in.ts";
 import type { Home } from "./city.ts";
 
 export type Size = "small" | "wide" | "tall";
@@ -12,10 +13,10 @@ export type Size = "small" | "wide" | "tall";
 export type Tile = {
   id: string;
   title: string;
-  /** Why this matters here, shown to the user. */
+  /** Why this matters here, shown to the user. Empty for built-in tiles. */
   reason: string;
   freshness: "live" | "scheduled" | "daily";
-  /** May contain {lat}, {lon} and {today}. */
+  /** Public https, which may contain {lat}, {lon} and {today}, or one of our own home: sources. */
   sourceUrl: string;
   sourceName: string;
   refreshSeconds: number;
@@ -80,6 +81,7 @@ export class TileStore {
   }
 
   read(id: string, version: number): Tile {
+    if (version === 0) return readBuiltIn(id);
     return JSON.parse(readFileSync(this.#tilePath(id, version), "utf8"));
   }
 
@@ -151,7 +153,7 @@ export class TileStore {
   }
 
   get #board(): Board {
-    return (this.#state.boards[this.#cityKey] ??= { tiles: [], history: [] });
+    return (this.#state.boards[this.#cityKey] ??= { tiles: builtInPlacements(), history: [] });
   }
 
   get #statePath(): string {

@@ -1,4 +1,4 @@
-// Sealed frames for the agent's tiles: feeds them data and listens for how it went.
+// Sealed frames for the tiles: feeds them data and listens for how it went.
 
 const TRIAL_TIMEOUT_MS = 10_000;
 const OVERFLOW_TOLERANCE = 6;
@@ -59,10 +59,11 @@ export async function tryTile(tile, element, theme, call) {
 
 function findProblem({ text, content, visible }) {
   if (!text) return "The tile is blank";
-  if (BROKEN_TEXT.test(text)) return `The tile shows broken values: ${text}`;
+  const broken = text.match(BROKEN_TEXT);
+  if (broken) return `The tile shows a broken value, "${broken[0]}".`;
   const [width, height] = content;
   if (width > visible[0] + OVERFLOW_TOLERANCE || height > visible[1] + OVERFLOW_TOLERANCE) {
-    return `The content is ${width}x${height} px but only ${visible.join("x")} is visible. Show less or make it smaller`;
+    return `The content is ${width}x${height} px but only ${visible.join("x")} is visible. Show less or make it smaller.`;
   }
   return undefined;
 }

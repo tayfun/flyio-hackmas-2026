@@ -1,0 +1,27 @@
+<style>
+  h3 { margin: 0 0 3px; font-size: 13px; font-weight: 400; color: var(--muted); }
+  section + section { margin-top: 12px; }
+  .row { display: grid; grid-template-columns: minmax(44px, auto) 1fr auto; gap: 10px; align-items: baseline; padding: 3px 0; }
+  b { padding: 1px 7px; border-radius: 4px; color: var(--on-accent); background: var(--accent); text-align: center; font-size: 14px; }
+  h3, .row span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+</style>
+<div id="out"></div>
+<script>
+  function make(tag, text, ...children) {
+    const element = document.createElement(tag);
+    element.textContent = text;
+    element.append(...children);
+    return element;
+  }
+  dash.onData((stops) => {
+    if (!stops) return out.replaceChildren("No live transport source for this city yet.");
+    if (!stops.length) return out.replaceChildren("Nothing is due within 500 m right now.");
+    out.replaceChildren(...stops.map(({ name, metres, departures }) =>
+      make("section", "", make("h3", `${name}, ${metres} m`), ...departures.map(({ line, destination, minutes }) => {
+        const row = make("div", "", make("b", line), make("span", destination), make("span", minutes < 1 ? "due" : `${minutes} min`));
+        row.className = "row";
+        return row;
+      })),
+    ));
+  });
+</script>

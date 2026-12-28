@@ -1,5 +1,5 @@
 // Today's events, read from Google's Calendar MCP server through the Sprites connector.
-// Events are private: they go to the page and nowhere else, never to the agent.
+// Events are private: they go to the page and nowhere else, never to the AI model.
 
 export type CalendarEvent = { title: string; location: string; start: string; end: string; allDay: boolean };
 

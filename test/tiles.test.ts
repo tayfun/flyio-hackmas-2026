@@ -3,6 +3,7 @@ import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
+import { BUILT_IN_IDS } from "../src/built-in.ts";
 import { type Tile, TileStore } from "../src/tiles.ts";
 
 const london = { label: "London", city: "London", country: "United Kingdom", lat: 51.5, lon: -0.1, timezone: "Europe/London" };
@@ -15,6 +16,7 @@ function newStore() {
   const folder = mkdtempSync(join(tmpdir(), "tiles-"));
   const store = new TileStore(folder);
   store.setHome(london);
+  for (const id of BUILT_IN_IDS) store.remove(id);
   return { folder, store };
 }
 
@@ -50,13 +52,25 @@ test("each city keeps its own board, and everything survives a restart", () => {
   store.show("tube", store.addVersion(tile("tube")), "small");
   store.setPreferences(["No football"]);
   store.setHome(delhi);
-  assert.equal(store.placements.length, 0);
+  assert.deepEqual(store.placements.map(({ id }) => id), BUILT_IN_IDS);
 
   const reopened = new TileStore(folder);
   assert.equal(reopened.home?.city, "New Delhi");
   assert.deepEqual(reopened.preferences, ["No football"]);
   reopened.setHome(london);
   assert.equal(reopened.placements[0]?.id, "tube");
+});
+
+test("built-in tiles can be changed, removed and undone like any other", () => {
+  const store = new TileStore(mkdtempSync(join(tmpdir(), "tiles-")));
+  store.setHome(london);
+  store.checkpoint();
+  store.show("clock", store.addVersion(tile("clock", "<p>12h</p>")), "small");
+  assert.equal(store.read("clock", 1).html, "<p>12h</p>");
+  store.remove("departures");
+  store.undo();
+  assert.deepEqual(store.placements.map(({ id }) => id), BUILT_IN_IDS);
+  assert.match(store.read("clock", 0).html, /dash\.onData/);
 });
 
 test("a checkpoint with no change after it is dropped", () => {

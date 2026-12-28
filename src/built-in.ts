@@ -1,0 +1,40 @@
+// The tiles every dashboard starts with. They are ordinary tiles that we wrote instead of the
+// agent, so they can be changed, moved and removed like any other. They are always version 0.
+
+import { readFileSync } from "node:fs";
+import type { Placement, Size, Tile } from "./tiles.ts";
+
+function builtIn(id: string, size: Size, details: Omit<Tile, "id" | "reason" | "html">): { size: Size; tile: Tile } {
+  const html = readFileSync(new URL(`./built-in/${id}.html`, import.meta.url), "utf8");
+  return { size, tile: { id, reason: "", html, ...details } };
+}
+
+const BUILT_IN = [
+  builtIn("clock", "wide", {
+    title: "Time", freshness: "live", sourceUrl: "home:clock", sourceName: "", refreshSeconds: 3600,
+  }),
+  builtIn("weather", "small", {
+    title: "Weather", freshness: "live", sourceUrl: "home:weather", sourceName: "Open-Meteo", refreshSeconds: 600,
+  }),
+  builtIn("departures", "tall", {
+    title: "Next departures", freshness: "live", sourceUrl: "home:departures", sourceName: "Transport for London", refreshSeconds: 60,
+  }),
+  builtIn("calendar", "tall", {
+    title: "Today", freshness: "live", sourceUrl: "home:calendar", sourceName: "Your calendar", refreshSeconds: 60,
+  }),
+  builtIn("air", "small", {
+    title: "Air quality", freshness: "live", sourceUrl: "home:air", sourceName: "Open-Meteo", refreshSeconds: 600,
+  }),
+];
+
+export const BUILT_IN_IDS = BUILT_IN.map(({ tile }) => tile.id);
+
+export function readBuiltIn(id: string): Tile {
+  const found = BUILT_IN.find(({ tile }) => tile.id === id);
+  if (!found) throw new Error(`There is no built-in tile called ${id}`);
+  return found.tile;
+}
+
+export function builtInPlacements(): Placement[] {
+  return BUILT_IN.map(({ size, tile }) => ({ id: tile.id, version: 0, size, pinned: false }));
+}

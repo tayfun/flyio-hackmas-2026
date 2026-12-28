@@ -1,4 +1,4 @@
-// Runs inside each agent tile, before the tile's own code. The only link to the page.
+// Runs inside each tile, before the tile's own code. The only link to the page.
 (() => {
   let draw;
   let latest;

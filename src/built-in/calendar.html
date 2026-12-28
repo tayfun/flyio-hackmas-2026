@@ -1,0 +1,35 @@
+<style>
+  .event { display: grid; grid-template-columns: 56px 1fr; gap: 10px; padding: 9px 0; border-bottom: 1px solid var(--line); }
+  .past { opacity: 0.5; }
+  .event b { font-weight: 600; }
+  .event small, #more { font-size: 14px; color: var(--muted); }
+  #more { margin-top: 8px; }
+</style>
+<div id="out"></div>
+<div id="more"></div>
+<script>
+  const ROOM_FOR = 6;
+  function make(tag, text, ...children) {
+    const element = document.createElement(tag);
+    element.textContent = text;
+    element.append(...children);
+    return element;
+  }
+  dash.onData((calendar) => {
+    more.textContent = "";
+    if (!calendar) return out.replaceChildren("Google Calendar isn't connected yet.");
+    const { events, timezone } = calendar;
+    if (!events.length) return out.replaceChildren("Nothing planned today.");
+    const isPast = ({ end, allDay }) => !allDay && new Date(end) < new Date();
+    const relevant = events.length > ROOM_FOR ? events.filter((event) => !isPast(event)) : events;
+    const hidden = relevant.length - ROOM_FOR;
+    if (hidden > 0) more.textContent = `and ${hidden} more`;
+    out.replaceChildren(...relevant.slice(0, ROOM_FOR).map((event) => {
+      const time = new Date(event.start).toLocaleTimeString("en-GB", { timeZone: timezone, hour: "2-digit", minute: "2-digit" });
+      const row = make("div", "", make("b", event.allDay ? "All day" : time),
+        make("div", "", make("div", event.title), make("small", event.location)));
+      row.className = isPast(event) ? "event past" : "event";
+      return row;
+    }));
+  });
+</script>

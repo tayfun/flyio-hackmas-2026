@@ -1,4 +1,4 @@
-// The sealed page each agent tile runs in. It has its own origin and no internet access, so
+// The sealed page each tile runs in. It has its own origin and no internet access, so
 // tile code can only draw the data it is given. The approach comes from Pi Roam's HTML widgets
 // (MIT, https://github.com/earendil-works/pi), with network access removed.
 

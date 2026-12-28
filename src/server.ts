@@ -4,9 +4,9 @@ import { createServer, type IncomingMessage, type ServerResponse } from "node:ht
 import { readFile } from "node:fs/promises";
 import { extname } from "node:path";
 import { Agent } from "./agent.ts";
-import { getTodaysEvents } from "./calendar.ts";
+import { BUILT_IN_IDS } from "./built-in.ts";
 import { findAddresses, getAir, getDepartures, getWeather, type Home } from "./city.ts";
-import { fillUrl, readFeed } from "./feeds.ts";
+import { readFeed, readWeather } from "./feeds.ts";
 import { FRAME_CSP, framedTile } from "./frame.ts";
 import { FIRST_BUILD } from "./prompt.ts";
 import { type Size, TileStore } from "./tiles.ts";
@@ -30,36 +30,29 @@ function requireHome(): Home {
   return store.home;
 }
 
-/** What the page needs often: the tiles, and what the agent is doing. */
-function getBoard() {
+/** True until the agent has added something. */
+function needsBuild(): boolean {
+  return store.placements.every(({ id }) => BUILT_IN_IDS.includes(id));
+}
+
+/** Everything the page shows, apart from the data in the tiles. */
+async function getBoard() {
   if (!store.home) return { home: null };
   const describe = <T extends { id: string; version: number }>(shown: T) => {
     const { html, sourceUrl, ...tile } = store.read(shown.id, shown.version);
     return { ...tile, ...shown };
   };
   const trial = trials.current;
+  const weather = await readWeather(store.home).catch(() => undefined); // only sets the colours
   return {
     home: store.home,
+    theme: weather && (weather.isDay ? "day" : "night"),
     tiles: store.placements.map(describe),
+    needsBuild: needsBuild(),
     canUndo: store.canUndo,
     agent: agent.activity,
     trial: trial ? describe(trial) : null,
   };
-}
-
-/** The tiles we write ourselves. One failing source must not hide the others. */
-async function getCity() {
-  const home = requireHome();
-  const weather = await getWeather(home);
-  const settle = async <T>(work: Promise<T>) =>
-    work.then((data) => ({ data }), (error: Error) => ({ error: error.message }));
-  const mcpUrl = process.env.CALENDAR_MCP_URL;
-  const [air, departures, calendar] = await Promise.all([
-    settle(getAir(home)),
-    settle(getDepartures(home)),
-    mcpUrl ? settle(getTodaysEvents(mcpUrl, home.timezone)) : { data: undefined },
-  ]);
-  return { weather, air, departures, calendar };
 }
 
 async function startAgent(request: string, askedByUser: boolean): Promise<void> {
@@ -77,8 +70,7 @@ async function startAgent(request: string, askedByUser: boolean): Promise<void> 
 async function getTileData(id: string, version: number) {
   const home = requireHome();
   const { sourceUrl, refreshSeconds } = store.read(id, version);
-  const url = fillUrl(sourceUrl, home);
-  const { data, fetchedAt, stale } = await readFeed(url, refreshSeconds);
+  const { data, fetchedAt, stale } = await readFeed(sourceUrl, home, refreshSeconds);
   return { data, fetchedAt, stale };
 }
 
@@ -104,7 +96,6 @@ type Handler = (input: any) => unknown;
 
 const getRoutes: Record<string, Handler> = {
   "/api/board": getBoard,
-  "/api/city": getCity,
   "/api/addresses": ({ q }) => findAddresses(String(q ?? "")),
   "/api/tile-data": ({ id, version }) => getTileData(id, Number(version)),
 };
@@ -118,7 +109,7 @@ const postRoutes: Record<string, Handler> = {
     const place = { label, city, country, lat, lon };
     const { timezone } = await getWeather(place);
     store.setHome({ ...place, timezone });
-    if (!store.placements.length) await startAgent(FIRST_BUILD, false);
+    if (needsBuild()) await startAgent(FIRST_BUILD, false);
   },
   "/api/build": () => startAgent(FIRST_BUILD, false),
   "/api/ask": ({ text }) => {

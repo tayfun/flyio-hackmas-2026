@@ -1,4 +1,4 @@
-// Runs Pi with four tools of our own. It gets no shell and no files: it reads untrusted web
+// Runs Pi with only our own tools. It gets no shell and no files: it reads untrusted web
 // pages, and anything running on the Sprite could otherwise reach the user's connectors.
 
 import {
@@ -11,8 +11,9 @@ import {
   SettingsManager,
 } from "@earendil-works/pi-coding-agent";
 import { Type } from "typebox";
+import { BUILT_IN_IDS, builtInPlacements } from "./built-in.ts";
 import type { Home } from "./city.ts";
-import { fillUrl, readFeed } from "./feeds.ts";
+import { isPrivate, readFeed, readForAgent } from "./feeds.ts";
 import { type CityFacts, describeSituation, SYSTEM_PROMPT } from "./prompt.ts";
 import { allowSleep, findGateway, keepAwake } from "./sprite.ts";
 import { isTileId, type TileStore } from "./tiles.ts";
@@ -121,20 +122,33 @@ export class Agent {
 
   async #createTools({ home, askedByUser }: Task) {
     const failures = new Map<string, number>();
-    const mayChange = (id: string) => askedByUser || !this.#store.placements.find((tile) => tile.id === id)?.pinned;
+    const find = (id: string) => this.#store.placements.find((tile) => tile.id === id);
+    const mayChange = (id: string) => askedByUser || !(find(id)?.pinned || BUILT_IN_IDS.includes(id));
 
     const trySource = defineTool({
       name: "try_source",
       label: "Try a source",
-      description: "Fetches a public https URL and returns a shortened sample, so you can see its structure.",
+      description: "Fetches a public https URL or a home: source and returns a shortened sample, so you can see its structure.",
       parameters: Type.Object({
         url: Type.String({ description: "May contain {lat}, {lon} and {today}" }),
         find: Type.Optional(Type.String({ description: "For long text: show the part around this phrase" })),
       }),
       execute: async (_id, { url, find }) => {
         this.#status = `Checking ${hostOf(url)}`;
-        const { contentType, data } = await readFeed(fillUrl(url, home), 60);
+        const { contentType, data } = await readForAgent(url, home);
         return reply(`Content type: ${contentType}\n${sample(data, find)}`);
+      },
+    });
+
+    const readTile = defineTool({
+      name: "read_tile",
+      label: "Read a tile",
+      description: "Returns a tile on the dashboard with its HTML, so you can change part of it and save it again.",
+      parameters: Type.Object({ id: Type.String() }),
+      execute: async (_id, { id }) => {
+        const placement = find(id);
+        if (!placement) throw new Error(`There is no tile called ${id} on the dashboard`);
+        return reply(JSON.stringify({ ...this.#store.read(id, placement.version), size: placement.size }));
       },
     });
 
@@ -146,7 +160,7 @@ export class Agent {
       parameters: Type.Object({
         id: Type.String({ description: "Short lowercase name with dashes. Reuse it to replace a tile" }),
         title: Type.String({ maxLength: 40 }),
-        reason: Type.String({ maxLength: 120 }),
+        reason: Type.String({ maxLength: 120, description: "Empty for a built-in tile" }),
         size: Type.Union([Type.Literal("small"), Type.Literal("wide"), Type.Literal("tall")]),
         freshness: Type.Union([Type.Literal("live"), Type.Literal("scheduled"), Type.Literal("daily")]),
         sourceUrl: Type.String(),
@@ -156,16 +170,17 @@ export class Agent {
       }),
       execute: async (_id, { size, ...tile }) => {
         if (!isTileId(tile.id)) throw new Error("Use only lowercase letters, digits and dashes in the id");
-        if (!mayChange(tile.id)) throw new Error("The person pinned this tile. Leave it as it is");
+        if (!mayChange(tile.id)) throw new Error("Only the person can change this tile. Leave it as it is");
         if ((failures.get(tile.id) ?? 0) >= MAX_TRIES_PER_TILE) throw new Error("This tile failed too often. Move on without it");
         this.#status = `Building ${tile.title}`;
         try {
-          await readFeed(fillUrl(tile.sourceUrl, home), tile.refreshSeconds);
+          await readFeed(tile.sourceUrl, home, tile.refreshSeconds);
           const version = this.#store.addVersion(tile);
           const { problem, text } = await this.#trials.try({ id: tile.id, version, size });
-          if (problem) throw new Error(problem);
+          const shows = text && !isPrivate(tile.sourceUrl) ? ` It shows: ${text}` : "";
+          if (problem) throw new Error(problem + shows);
           this.#store.show(tile.id, version, size);
-          return reply(`The tile is on the dashboard.${text ? ` It shows: ${text}` : ""}`);
+          return reply(`The tile is on the dashboard.${shows}`);
         } catch (error) {
           failures.set(tile.id, (failures.get(tile.id) ?? 0) + 1);
           throw new Error(`Tile test failed: ${(error as Error).message}`);
@@ -176,11 +191,14 @@ export class Agent {
     const updateDashboard = defineTool({
       name: "update_dashboard",
       label: "Update the dashboard",
-      description: "Orders, resizes or removes tiles, and saves lasting preferences the person has stated.",
+      description: "Orders, resizes, removes or restores tiles, and saves lasting preferences the person has stated.",
       executionMode: "sequential",
       parameters: Type.Object({
-        order: Type.Optional(Type.Array(Type.String(), { description: "Tile ids, most important first" })),
+        order: Type.Optional(Type.Array(Type.String(), { description: "Every tile id, in the order to show them" })),
         remove: Type.Optional(Type.Array(Type.String())),
+        restore: Type.Optional(
+          Type.Array(Type.String(), { description: `Built-in tiles to put back in their original form: ${BUILT_IN_IDS.join(", ")}` }),
+        ),
         resize: Type.Optional(
           Type.Array(
             Type.Object({
@@ -193,21 +211,24 @@ export class Agent {
           Type.Array(Type.String({ maxLength: 120 }), { maxItems: 20, description: "The full new list. Only what the person said" }),
         ),
       }),
-      execute: async (_id, { order, remove = [], resize = [], preferences }) => {
+      execute: async (_id, { order, remove = [], restore = [], resize = [], preferences }) => {
         this.#status = "Arranging the dashboard";
-        const pinned = [...remove, ...resize.map(({ id }) => id)].filter((id) => !mayChange(id));
-        if (pinned.length) throw new Error(`The person pinned ${pinned.join(", ")}. Leave them as they are`);
+        const fixed = [...remove, ...restore, ...resize.map(({ id }) => id)].filter((id) => !mayChange(id));
+        if (fixed.length) throw new Error(`Only the person can change ${fixed.join(", ")}. Leave them as they are`);
+        const missing = [...remove, ...resize.map(({ id }) => id)].filter((id) => !find(id));
+        if (missing.length) throw new Error(`Not on the dashboard: ${missing.join(", ")}`);
         if (preferences && !askedByUser) throw new Error("Only the person can change preferences");
         for (const id of remove) this.#store.remove(id);
+        for (const { id, version, size } of builtInPlacements()) if (restore.includes(id)) this.#store.show(id, version, size);
         for (const { id, size } of resize) this.#store.resize(id, size);
-        if (order) this.#store.reorder(order);
+        if (order) this.#store.reorder(askedByUser ? order : [...BUILT_IN_IDS, ...order]);
         if (preferences) this.#store.setPreferences(preferences);
         return reply("Done");
       },
     });
 
     const searchGateway = await findGateway("exa");
-    return [trySource, saveTile, updateDashboard, ...(searchGateway ? [this.#createSearch(searchGateway)] : [])];
+    return [trySource, readTile, saveTile, updateDashboard, ...(searchGateway ? [this.#createSearch(searchGateway)] : [])];
   }
 
   #createSearch(gateway: string) {

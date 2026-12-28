@@ -25,12 +25,8 @@
 
     <div id="dashboard" hidden>
       <header>
-        <div>
-          <h1 id="clock"></h1>
-          <p><span id="date"></span> in <strong id="city"></strong></p>
-          <button id="move" class="link">Change address</button>
-        </div>
-        <div id="weather"></div>
+        <h1 id="city"></h1>
+        <button id="move" class="link">Change address</button>
       </header>
 
       <form id="ask">
@@ -45,17 +41,13 @@
         <button id="build" class="quiet" hidden>Build tiles</button>
       </div>
 
-      <main id="tiles">
-        <section class="tile tall" id="departures"><h2>Next departures</h2><div class="body"></div><footer></footer></section>
-        <section class="tile tall" id="calendar"><h2>Today</h2><div class="body"></div><footer></footer></section>
-        <section class="tile small" id="air"><h2>Air quality</h2><div class="body"></div><footer></footer></section>
-      </main>
+      <main id="tiles"></main>
       <p class="fine">Weather and air quality by Open-Meteo.com (CC BY 4.0). London transport: powered by TfL Open Data.</p>
     </div>
 
     <div id="trial" aria-hidden="true" inert></div>
 
-    <template id="agent-tile">
+    <template id="tile">
       <section class="tile">
         <h2></h2>
         <p class="reason"></p>

@@ -1,4 +1,4 @@
-// The page: shows the core tiles, runs the agent's tiles in sealed frames, and sends requests.
+// The page: runs the tiles in sealed frames, shows what the agent is doing, and sends requests.
 
 import { fillFrame, tryTile } from "./frames.js";
 
@@ -7,7 +7,7 @@ const IDLE_POLL_MS = 60_000;
 const NEXT_SIZE = { small: "wide", wide: "tall", tall: "small" };
 
 const $ = (id) => document.getElementById(id);
-const shownTiles = new Map(); // id -> { element, version }
+const shownTiles = new Map(); // id -> { element, version, refresh }
 let board;
 let boardTimer;
 
@@ -22,19 +22,11 @@ async function call(path, body) {
   return result;
 }
 
-function make(tag, { className = "", text = "" } = {}, ...children) {
-  const element = document.createElement(tag);
-  element.className = className;
-  element.textContent = text;
-  element.append(...children);
-  return element;
-}
-
 /** The time in the city shown, wherever the page is opened. */
-const timeHere = (date = new Date()) =>
+const timeHere = (date) =>
   date.toLocaleTimeString("en-GB", { timeZone: board.home.timezone, hour: "2-digit", minute: "2-digit" });
 
-// ---- The board: agent tiles and what the agent is doing ----
+// ---- The board: the tiles, and what the agent is doing ----
 
 async function refreshBoard() {
   clearTimeout(boardTimer);
@@ -44,6 +36,7 @@ async function refreshBoard() {
     $("dashboard").hidden = !board.home;
     if (!board.home) return;
     $("city").textContent = board.home.city;
+    setTheme(board.theme);
     showAgent(board.agent);
     showTiles(board.tiles);
     $("undo").disabled = !board.canUndo || board.agent.busy;
@@ -55,12 +48,12 @@ async function refreshBoard() {
 }
 
 function showAgent({ busy, status, reply }) {
-  const isEmpty = !busy && board.tiles.length === 0;
-  $("agent").hidden = !busy && !reply && !isEmpty;
+  const canBuild = !busy && board.needsBuild;
+  $("agent").hidden = !busy && !reply && !canBuild;
   $("agent").classList.toggle("busy", busy);
   $("agent-text").textContent = busy ? `${status}…` : reply;
   $("stop").hidden = !busy;
-  $("build").hidden = !isEmpty;
+  $("build").hidden = !canBuild;
 }
 
 function showMessage(text) {
@@ -84,9 +77,8 @@ function showTiles(tiles) {
       element.classList.add("arriving");
       if (shown) shown.element.replaceWith(element);
       else $("tiles").append(element);
-      shown = { element, version: tile.version };
+      shown = { element, version: tile.version, refresh: connectTile(element, tile) };
       shownTiles.set(tile.id, shown);
-      connectTile(element, tile);
     }
     const { element } = shown;
     for (const size of Object.keys(NEXT_SIZE)) element.classList.toggle(size, size === tile.size);
@@ -98,17 +90,19 @@ function showTiles(tiles) {
 }
 
 function makeTile({ title, reason, size }) {
-  const element = $("agent-tile").content.firstElementChild.cloneNode(true);
+  const element = $("tile").content.firstElementChild.cloneNode(true);
   element.classList.add(size);
   element.querySelector("h2").textContent = title;
   element.querySelector(".reason").textContent = reason;
   return element;
 }
 
+/** Starts a tile. Returns a function that loads fresh data into it. */
 function connectTile(element, tile) {
   const source = element.querySelector(".source");
   const refresh = fillFrame(element.querySelector(".body"), tile, document.documentElement.dataset.theme, {
     onData: ({ fetchedAt, stale }) => {
+      if (!tile.sourceName) return;
       const time = timeHere(new Date(fetchedAt));
       source.textContent = `${tile.sourceName}, ${stale ? `old data from ${time}` : `${tile.freshness} at ${time}`}`;
       source.title = source.textContent;
@@ -126,6 +120,7 @@ function connectTile(element, tile) {
     const { action } = target.dataset;
     if (action) void change("/api/tile", { id: tile.id, action, size: NEXT_SIZE[element.dataset.size] });
   });
+  return refresh;
 }
 
 async function change(path, body = {}) {
@@ -137,97 +132,18 @@ async function change(path, body = {}) {
   }
 }
 
-// ---- The city: our own tiles ----
-
-async function refreshCity() {
-  if (!board?.home) return;
-  try {
-    const { weather, air, departures, calendar } = await call("/api/city");
-    setTheme(weather.isDay ? "day" : "night");
-    showClock();
-    showWeather(weather);
-    fill("air", air, showAir);
-    fill("departures", departures, showDepartures);
-    fill("calendar", calendar, showCalendar);
-  } catch (error) {
-    showMessage(`City data is unavailable: ${error.message}`);
-  }
-}
-
+/** Day or night in the city shown. Stays as it was if the weather is unknown. */
 function setTheme(theme) {
   const root = document.documentElement;
-  if (root.dataset.theme === theme) return;
+  if (!theme || root.dataset.theme === theme) return;
   root.dataset.theme = theme;
   // Frames get their colours when they load, so draw them again.
+  clearTiles();
+}
+
+function clearTiles() {
   for (const { element } of shownTiles.values()) element.remove();
   shownTiles.clear();
-  showTiles(board.tiles);
-}
-
-function showClock() {
-  if (!board?.home) return;
-  $("clock").textContent = timeHere();
-  $("date").textContent = new Date().toLocaleDateString("en-GB", {
-    timeZone: board.home.timezone, weekday: "long", day: "numeric", month: "long",
-  });
-}
-
-function showWeather({ temperature, feelsLike, summary, high, low, rainChance, snowDepthCm }) {
-  const degrees = (value) => `${Math.round(value)}°`;
-  const snow = snowDepthCm ? `, ${snowDepthCm} cm of snow` : "";
-  $("weather").replaceChildren(
-    make("div", { className: "temperature", text: degrees(temperature) }),
-    make("p", { text: `${summary}, feels like ${degrees(feelsLike)}${snow}` }),
-    make("p", { text: `${degrees(low)} to ${degrees(high)} today, ${rainChance}% chance of rain` }),
-  );
-}
-
-/** Fills one core tile, or says why it can't. */
-function fill(id, { data, error }, show) {
-  const tile = $(id);
-  const content = error ? [make("p", { className: "quiet-text", text: "Not available right now." })] : show(data);
-  tile.querySelector(".body").replaceChildren(...content);
-  tile.classList.toggle("tall", content.length > 1 && id !== "air");
-  tile.querySelector("footer").textContent = data ? `Updated at ${timeHere()}` : "";
-}
-
-function showAir({ usAqi, pm25, level }) {
-  const colours = { Good: "good", Moderate: "warning", "Unhealthy for some": "serious" };
-  const dot = make("i");
-  dot.style.setProperty("--level", `var(--${colours[level] ?? "critical"})`);
-  return [
-    make("div", { className: "big", text: usAqi }),
-    make("p", { className: "level" }, dot, level),
-    make("p", { className: "quiet-text", text: `US index. Fine particles ${pm25} µg/m³` }),
-  ];
-}
-
-function showDepartures(stops) {
-  if (!stops) return [make("p", { className: "quiet-text", text: "No live transport source for this city yet." })];
-  if (!stops.length) return [make("p", { className: "quiet-text", text: "Nothing is due within 500 m right now." })];
-  return stops.map(({ name, metres, departures }) =>
-    make("div", { className: "stop" },
-      make("h3", { text: `${name}, ${metres} m` }),
-      ...departures.map(({ line, destination, minutes }) =>
-        make("div", { className: "departure" },
-          make("b", { text: line }),
-          make("span", { text: destination }),
-          make("span", { text: minutes < 1 ? "due" : `${minutes} min` }),
-        ),
-      ),
-    ),
-  );
-}
-
-function showCalendar(events) {
-  if (!events) return [make("p", { className: "quiet-text", text: "Google Calendar isn't connected yet." })];
-  if (!events.length) return [make("p", { className: "quiet-text", text: "Nothing planned today." })];
-  return events.map(({ title, location, start, end, allDay }) =>
-    make("div", { className: `event${!allDay && new Date(end) < new Date() ? " past" : ""}` },
-      make("time", { text: allDay ? "All day" : timeHere(new Date(start)) }),
-      make("div", {}, make("div", { text: title }), make("div", { className: "quiet-text", text: location })),
-    ),
-  );
 }
 
 // ---- What the user does ----
@@ -253,10 +169,8 @@ async function chooseHome(home) {
   $("find-message").textContent = "Setting up your dashboard…";
   try {
     await call("/api/home", home);
-    for (const { element } of shownTiles.values()) element.remove();
-    shownTiles.clear();
+    clearTiles();
     await refreshBoard();
-    await refreshCity();
     $("matches").replaceChildren();
     $("find-message").textContent = "";
   } catch (error) {
@@ -283,10 +197,7 @@ $("move").addEventListener("click", () => {
 document.addEventListener("visibilitychange", () => {
   if (document.hidden) return;
   void refreshBoard();
-  void refreshCity();
+  for (const { refresh } of shownTiles.values()) void refresh();
 });
-setInterval(showClock, 1_000);
-setInterval(() => document.hidden || refreshCity(), IDLE_POLL_MS);
 
 await refreshBoard();
-await refreshCity();

@@ -1,15 +1,35 @@
-// Fresh data for agent tiles. Data is cached, so several open pages cause one request.
+// Fresh data for tiles. Data is cached, so several open pages cause one request.
 
-import type { Home } from "./city.ts";
+import { getTodaysEvents } from "./calendar.ts";
+import { getAir, getDepartures, getWeather, type Home, type Weather } from "./city.ts";
 import { type Fetched, fetchPublic } from "./fetcher.ts";
-import type { Tile } from "./tiles.ts";
 
 export type Feed = Fetched & { fetchedAt: string; stale: boolean };
+
+/** Sources a public URL can't give, because they need the exact address, a connector or our own work. */
+const homeSources: Record<string, (home: Home) => Promise<unknown>> = {
+  "home:clock": async ({ timezone, city }) => ({ timezone, city }),
+  "home:weather": getWeather,
+  "home:air": getAir,
+  "home:departures": getDepartures,
+  "home:calendar": async ({ timezone }) => {
+    const mcpUrl = process.env.CALENDAR_MCP_URL;
+    return mcpUrl ? { timezone, events: await getTodaysEvents(mcpUrl, timezone) } : undefined;
+  },
+};
+
+/** The agent may draw private data, but never sees it. It gets this example instead. */
+const privateExamples: Record<string, unknown> = {
+  "home:calendar": {
+    timezone: "Europe/London",
+    events: [{ title: "Dentist", location: "12 High Street", start: "2026-01-05T09:30:00Z", end: "2026-01-05T10:00:00Z", allDay: false }],
+  },
+};
 
 const latest = new Map<string, Feed>();
 
 /** Fills in where and when, so the agent never needs the exact address. */
-export function fillUrl(template: string, home: Home): string {
+function fillUrl(template: string, home: Home): string {
   const today = new Intl.DateTimeFormat("en-CA", { timeZone: home.timezone }).format(new Date());
   return template
     .replaceAll("{lat}", home.lat.toFixed(4))
@@ -18,15 +38,35 @@ export function fillUrl(template: string, home: Home): string {
 }
 
 /** If the source is down, returns the last good data marked as stale. */
-export async function readFeed(url: string, refreshSeconds: Tile["refreshSeconds"]): Promise<Feed> {
-  const known = latest.get(url);
+export async function readFeed(sourceUrl: string, home: Home, refreshSeconds: number): Promise<Feed> {
+  const url = fillUrl(sourceUrl, home);
+  const isHomeSource = Object.hasOwn(homeSources, url);
+  const key = isHomeSource ? `${url} ${home.lat},${home.lon}` : url;
+  const known = latest.get(key);
   if (known && Date.now() - Date.parse(known.fetchedAt) < refreshSeconds * 1000) return known;
   try {
-    const feed = { ...(await fetchPublic(url)), fetchedAt: new Date().toISOString(), stale: false };
-    latest.set(url, feed);
+    const fetched = isHomeSource
+      ? { contentType: "application/json", data: await homeSources[url]!(home) }
+      : await fetchPublic(url);
+    const feed = { ...fetched, fetchedAt: new Date().toISOString(), stale: false };
+    latest.set(key, feed);
     return feed;
   } catch (error) {
     if (known) return { ...known, stale: true };
     throw error;
   }
+}
+
+export async function readWeather(home: Home): Promise<Weather> {
+  return (await readFeed("home:weather", home, 600)).data as Weather;
+}
+
+export function isPrivate(sourceUrl: string): boolean {
+  return Object.hasOwn(privateExamples, sourceUrl);
+}
+
+/** What the agent may see of a source. */
+export async function readForAgent(sourceUrl: string, home: Home): Promise<Fetched> {
+  if (isPrivate(sourceUrl)) return { contentType: "application/json, an invented example", data: privateExamples[sourceUrl] };
+  return readFeed(sourceUrl, home, 60);
 }

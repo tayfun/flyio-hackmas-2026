@@ -1,0 +1,17 @@
+<style>
+  #temperature { font-size: 64px; line-height: 1; font-weight: 600; letter-spacing: -0.03em; }
+  p { margin: 8px 0 0; }
+  #range { color: var(--muted); margin-top: 2px; }
+</style>
+<div id="temperature"></div>
+<p id="summary"></p>
+<p id="range"></p>
+<script>
+  dash.onData((weather) => {
+    const degrees = (value) => `${Math.round(value)}°`;
+    const snow = weather.snowDepthCm ? `, ${weather.snowDepthCm} cm of snow` : "";
+    temperature.textContent = degrees(weather.temperature);
+    summary.textContent = `${weather.summary}, feels like ${degrees(weather.feelsLike)}${snow}`;
+    range.textContent = `${degrees(weather.low)} to ${degrees(weather.high)} today, ${weather.rainChance}% chance of rain`;
+  });
+</script>
