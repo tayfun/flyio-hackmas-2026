@@ -26,8 +26,10 @@
     if (hidden > 0) more.textContent = `and ${hidden} more`;
     out.replaceChildren(...relevant.slice(0, ROOM_FOR).map((event) => {
       const time = new Date(event.start).toLocaleTimeString("en-GB", { timeZone: timezone, hour: "2-digit", minute: "2-digit" });
+      const title = make(event.url ? "a" : "span", event.title);
+      if (event.url) title.href = event.url;
       const row = make("div", "", make("b", event.allDay ? "All day" : time),
-        make("div", "", make("div", event.title), make("small", event.location)));
+        make("div", "", make("div", "", title), make("small", event.location)));
       row.className = isPast(event) ? "event past" : "event";
       return row;
     }));

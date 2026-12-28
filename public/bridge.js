@@ -19,7 +19,7 @@
   const deliver = () => {
     if (!draw || !latest) return;
     try {
-      draw(latest.data);
+      draw(latest.data, { sourcePage: latest.sourcePage });
     } catch (error) {
       return fail(error);
     }
@@ -27,6 +27,7 @@
       post({
         kind: "drawn",
         text: document.body.innerText.trim().slice(0, 600),
+        links: [...document.querySelectorAll("a[href]")].map((link) => link.getAttribute("href")).slice(0, 40),
         content: contentSize(),
         visible: [innerWidth, innerHeight],
       });
@@ -42,6 +43,13 @@
     if (event.source !== parent || !event.data?.dash) return;
     latest = event.data;
     deliver();
+  });
+  // The seal stops links from opening here, so the page opens them.
+  addEventListener("click", (event) => {
+    const link = event.target.closest?.("a[href]");
+    if (!link) return;
+    event.preventDefault();
+    post({ kind: "open", url: link.getAttribute("href") });
   });
   addEventListener("DOMContentLoaded", () => post({ kind: "ready" }));
 

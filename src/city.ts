@@ -25,7 +25,7 @@ export type Weather = {
 export type Air = { usAqi: number; pm25: number; level: string };
 
 export type Departure = { line: string; destination: string; minutes: number };
-export type Stop = { name: string; metres: number; mode: string; departures: Departure[] };
+export type Stop = { name: string; url: string; metres: number; mode: string; departures: Departure[] };
 
 const USER_AGENT = "life-dashboard/0.1";
 const NEARBY_METRES = 500;
@@ -131,6 +131,7 @@ async function getLondonDepartures({ lat, lon }: Home): Promise<Stop[]> {
       const arrivals = await getJson(`https://api.tfl.gov.uk/StopPoint/${point.id}/Arrivals`);
       return {
         name: point.commonName.replace(/ Underground Station$/, "") + (point.stopLetter ? ` (${point.stopLetter})` : ""),
+        url: `https://tfl.gov.uk/${isStation(point) ? "tube" : "bus"}/stop/${point.id}`,
         metres: Math.round(point.distance),
         mode: point.modes[0] ?? "bus",
         departures: arrivals

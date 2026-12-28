@@ -1,8 +1,8 @@
 <style>
-  #time { font-size: min(37vw, 72vh); line-height: 0.95; font-weight: 600; letter-spacing: -0.05em; }
+  #time { display: block; text-decoration: none; font-size: min(37vw, 72vh); line-height: 0.95; font-weight: 600; letter-spacing: -0.05em; }
   #date { margin-top: 6px; font-size: 17px; color: var(--muted); }
 </style>
-<div id="time"></div>
+<a id="time"></a>
 <div id="date"></div>
 <script>
   let place;
@@ -13,6 +13,6 @@
     time.textContent = format({ hour: "2-digit", minute: "2-digit" });
     date.textContent = `${format({ weekday: "long", day: "numeric", month: "long" })} in ${place.city}`;
   }
-  dash.onData((data) => { place = data; draw(); });
+  dash.onData((data, { sourcePage }) => { place = data; time.href = sourcePage; draw(); });
   setInterval(draw, 1000);
 </script>

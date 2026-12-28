@@ -6,7 +6,7 @@ import { extname } from "node:path";
 import { Agent } from "./agent.ts";
 import { BUILT_IN_IDS } from "./built-in.ts";
 import { findAddresses, getAir, getDepartures, getWeather, type Home } from "./city.ts";
-import { readFeed, readWeather } from "./feeds.ts";
+import { fillUrl, isPrivate, readFeed, readWeather } from "./feeds.ts";
 import { FRAME_CSP, framedTile } from "./frame.ts";
 import { FIRST_BUILD } from "./prompt.ts";
 import { type Size, TileStore } from "./tiles.ts";
@@ -37,15 +37,16 @@ function needsBuild(): boolean {
 
 /** Everything the page shows, apart from the data in the tiles. */
 async function getBoard() {
-  if (!store.home) return { home: null };
+  const { home } = store;
+  if (!home) return { home: null };
   const describe = <T extends { id: string; version: number }>(shown: T) => {
-    const { html, sourceUrl, ...tile } = store.read(shown.id, shown.version);
-    return { ...tile, ...shown };
+    const { html, sourceUrl, sourcePage = sourceUrl, ...tile } = store.read(shown.id, shown.version);
+    return { ...tile, ...shown, sourcePage: fillUrl(sourcePage, home), isPrivate: isPrivate(sourceUrl) };
   };
   const trial = trials.current;
-  const weather = await readWeather(store.home).catch(() => undefined); // only sets the colours
+  const weather = await readWeather(home).catch(() => undefined); // only sets the colours
   return {
-    home: store.home,
+    home,
     theme: weather && (weather.isDay ? "day" : "night"),
     tiles: store.placements.map(describe),
     needsBuild: needsBuild(),
@@ -120,7 +121,7 @@ const postRoutes: Record<string, Handler> = {
   "/api/tile": changeTile,
   "/api/undo": () => store.undo(),
   "/api/trial/start": ({ key }) => trials.start(key),
-  "/api/trial/report": ({ key, problem, text }) => trials.report(key, { problem, text }),
+  "/api/trial/report": ({ key, problem, text, links }) => trials.report(key, { problem, text, links }),
 };
 
 async function handle(request: IncomingMessage, response: ServerResponse): Promise<void> {

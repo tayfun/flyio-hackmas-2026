@@ -5,7 +5,7 @@
 import type { Size } from "./tiles.ts";
 
 type Candidate = { id: string; version: number; size: Size };
-export type TrialReport = { problem?: string; text?: string };
+export type TrialReport = { problem?: string; text?: string; links?: string[] };
 
 type Pending = { key: string; candidate: Candidate; started: boolean; finish: (report: TrialReport) => void };
 

@@ -11,19 +11,24 @@ function builtIn(id: string, size: Size, details: Omit<Tile, "id" | "reason" | "
 
 const BUILT_IN = [
   builtIn("clock", "wide", {
-    title: "Time", freshness: "live", sourceUrl: "home:clock", sourceName: "", refreshSeconds: 3600,
+    title: "Time", freshness: "live", sourceUrl: "home:clock", sourceName: "",
+    sourcePage: "https://time.is/", refreshSeconds: 3600,
   }),
   builtIn("weather", "small", {
-    title: "Weather", freshness: "live", sourceUrl: "home:weather", sourceName: "Open-Meteo", refreshSeconds: 600,
+    title: "Weather", freshness: "live", sourceUrl: "home:weather", sourceName: "Open-Meteo",
+    sourcePage: "https://open-meteo.com/en/docs?latitude={lat}&longitude={lon}&timezone=auto&forecast_days=1&current=temperature_2m,apparent_temperature&daily=temperature_2m_max,temperature_2m_min,precipitation_probability_max", refreshSeconds: 600,
   }),
   builtIn("departures", "tall", {
-    title: "Next departures", freshness: "live", sourceUrl: "home:departures", sourceName: "Transport for London", refreshSeconds: 60,
+    title: "Next departures", freshness: "live", sourceUrl: "home:departures", sourceName: "Transport for London",
+    sourcePage: "https://tfl.gov.uk/tube-dlr-overground/status/", refreshSeconds: 60,
   }),
   builtIn("calendar", "tall", {
-    title: "Today", freshness: "live", sourceUrl: "home:calendar", sourceName: "Your calendar", refreshSeconds: 60,
+    title: "Today", freshness: "live", sourceUrl: "home:calendar", sourceName: "Your calendar",
+    sourcePage: "https://calendar.google.com/calendar/r/day", refreshSeconds: 60,
   }),
   builtIn("air", "small", {
-    title: "Air quality", freshness: "live", sourceUrl: "home:air", sourceName: "Open-Meteo", refreshSeconds: 600,
+    title: "Air quality", freshness: "live", sourceUrl: "home:air", sourceName: "Open-Meteo",
+    sourcePage: "https://open-meteo.com/en/docs/air-quality-api?latitude={lat}&longitude={lon}&current=us_aqi,pm2_5", refreshSeconds: 600,
   }),
 ];
 

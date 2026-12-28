@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { readFeed, readForAgent } from "../src/feeds.ts";
+import { BUILT_IN_IDS, readBuiltIn } from "../src/built-in.ts";
+import { fillUrl, readFeed, readForAgent } from "../src/feeds.ts";
+import { checkUrl } from "../src/fetcher.ts";
 
 const home = { label: "", city: "London", country: "United Kingdom", lat: 51.5, lon: -0.1, timezone: "Europe/London" };
 
@@ -15,6 +17,10 @@ test("the agent gets an invented calendar, without the real one being read", asy
   const { data } = await readForAgent("home:calendar", home);
   assert.match(JSON.stringify(data), /Dentist/);
   await assert.rejects(readFeed("home:calendar", home, 60));
+});
+
+test("every built-in tile has a page where its data can be checked", () => {
+  for (const id of BUILT_IN_IDS) checkUrl(fillUrl(readBuiltIn(id).sourcePage ?? "", home));
 });
 
 test("unknown home: sources are refused", async () => {

@@ -5,7 +5,7 @@ import { test } from "node:test";
 import { getTodaysEvents } from "../src/calendar.ts";
 
 const events = [
-  { summary: "Dentist", location: "Soho", start: { dateTime: "2026-12-28T10:00:00Z" }, end: { dateTime: "2026-12-28T11:00:00Z" } },
+  { summary: "Dentist", htmlLink: "https://calendar.google.com/event?eid=1", location: "Soho", start: { dateTime: "2026-12-28T10:00:00Z" }, end: { dateTime: "2026-12-28T11:00:00Z" } },
   { summary: "Gone", status: "cancelled", start: { date: "2026-12-28" }, end: { date: "2026-12-29" } },
   { summary: "Holiday", start: { date: "2026-12-28" }, end: { date: "2026-12-29" } },
 ];
@@ -24,7 +24,10 @@ for (const style of ["json", "event stream"]) {
     t.after(() => server.close());
 
     const found = await getTodaysEvents(`http://127.0.0.1:${(server.address() as AddressInfo).port}`, "Europe/London");
-    assert.deepEqual(found.map(({ title, allDay }) => [title, allDay]), [["Dentist", false], ["Holiday", true]]);
+    assert.deepEqual(found.map(({ title, url, allDay }) => [title, url, allDay]), [
+      ["Dentist", "https://calendar.google.com/event?eid=1", false],
+      ["Holiday", "", true],
+    ]);
     assert.equal(authorization, undefined);
     assert.equal(call.params.name, "list_events");
     assert.equal(call.params.arguments.timeZone, "Europe/London");

@@ -41,15 +41,28 @@ export function isPublicAddress(address: string): boolean {
 
 /** Fetches public https data. JSON is parsed; anything else comes back as text. */
 export async function fetchPublic(input: string): Promise<Fetched> {
+  const { host, status, contentType, body } = await follow(input);
+  if (status !== 200) throw new Error(`${host} answered ${status}: ${body.slice(0, 200)}`);
+  return { contentType, data: parseBody(body) };
+}
+
+/** True if a page certainly doesn't exist. Some sites turn programs away, so other failures prove nothing. */
+export async function isMissing(url: string): Promise<boolean> {
+  try {
+    const { status } = await follow(url);
+    return status === 404 || status === 410;
+  } catch (error) {
+    return (error as NodeJS.ErrnoException).code === "ENOTFOUND";
+  }
+}
+
+async function follow(input: string): Promise<RawResponse & { host: string }> {
   let url = checkUrl(input);
   for (let hop = 0; hop <= MAX_REDIRECTS; hop++) {
-    const { status, location, contentType, body } = await get(url);
-    if (status >= 300 && status < 400 && location) {
-      url = checkUrl(new URL(location, url).href);
-      continue;
-    }
-    if (status !== 200) throw new Error(`${url.host} answered ${status}: ${body.slice(0, 200)}`);
-    return { contentType, data: parseBody(body) };
+    const response = await get(url);
+    const { status, location } = response;
+    if (!location || status < 300 || status >= 400) return { ...response, host: url.host };
+    url = checkUrl(new URL(location, url).href);
   }
   throw new Error("Too many redirects");
 }

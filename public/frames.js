@@ -5,7 +5,9 @@ const OVERFLOW_TOLERANCE = 6;
 const BROKEN_TEXT = /\b(undefined|NaN|\[object Object\]|Invalid Date)\b/;
 
 /** Puts a tile's frame in `container`. Returns a function that loads fresh data into it. */
-export function fillFrame(container, { id, version }, theme, { onData, onProblem, onDrawn = () => {} }) {
+export function fillFrame(container, tile, theme, { onData, onProblem, onDrawn = () => {} }) {
+  const { id, version, sourcePage } = tile;
+  let data;
   const frame = document.createElement("iframe");
   frame.sandbox = "allow-scripts";
   frame.title = id;
@@ -16,23 +18,34 @@ export function fillFrame(container, { id, version }, theme, { onData, onProblem
       const response = await fetch(`/api/tile-data?${new URLSearchParams({ id, version })}`);
       const result = await response.json();
       if (!response.ok) throw new Error(result.error);
+      ({ data } = result);
       onData(result);
-      frame.contentWindow?.postMessage({ dash: true, data: result.data }, "*");
+      frame.contentWindow?.postMessage({ dash: true, data, sourcePage }, "*");
     } catch (error) {
       onProblem(error.message);
     }
   };
 
-  const listen = ({ source, data }) => {
+  const listen = ({ source, data: message }) => {
     if (!frame.isConnected) return removeEventListener("message", listen);
-    if (source !== frame.contentWindow || !data?.dash) return;
-    if (data.kind === "ready") void refresh();
-    if (data.kind === "problem") onProblem(String(data.text));
-    if (data.kind === "drawn") onDrawn(data);
+    if (source !== frame.contentWindow || !message?.dash) return;
+    if (message.kind === "ready") void refresh();
+    if (message.kind === "problem") onProblem(String(message.text));
+    if (message.kind === "drawn") onDrawn(message);
+    // Only the tile the person just clicked in has the focus.
+    if (message.kind === "open" && document.activeElement === frame && mayOpen(message.url, tile, data)) {
+      open(message.url, "_blank", "noopener,noreferrer");
+    }
   };
   container.replaceChildren(frame);
   addEventListener("message", listen);
   return refresh;
+}
+
+/** A link could carry data out, so a private tile may only use addresses that were in its data. */
+function mayOpen(url, { isPrivate, sourcePage }, data) {
+  if (typeof url !== "string" || !URL.canParse(url) || new URL(url).protocol !== "https:") return false;
+  return !isPrivate || url === sourcePage || JSON.stringify(data ?? null).includes(JSON.stringify(url));
 }
 
 let current;
@@ -50,7 +63,7 @@ export async function tryTile(tile, element, theme, call) {
     fillFrame(element.querySelector(".body"), tile, theme, {
       onData: () => {},
       onProblem: (problem) => resolve({ problem }),
-      onDrawn: (drawn) => resolve({ problem: findProblem(drawn), text: drawn.text }),
+      onDrawn: (drawn) => resolve({ problem: findProblem(drawn), text: drawn.text, links: drawn.links }),
     });
   });
   stage.replaceChildren();

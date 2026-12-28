@@ -100,12 +100,13 @@ function makeTile({ title, reason, size }) {
 /** Starts a tile. Returns a function that loads fresh data into it. */
 function connectTile(element, tile) {
   const source = element.querySelector(".source");
+  source.href = tile.sourcePage;
   const refresh = fillFrame(element.querySelector(".body"), tile, document.documentElement.dataset.theme, {
     onData: ({ fetchedAt, stale }) => {
       if (!tile.sourceName) return;
       const time = timeHere(new Date(fetchedAt));
       source.textContent = `${tile.sourceName}, ${stale ? `old data from ${time}` : `${tile.freshness} at ${time}`}`;
-      source.title = source.textContent;
+      source.title = `Check this at ${source.host}`;
     },
     onProblem: () => {
       source.textContent = "Not working right now";

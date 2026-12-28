@@ -22,14 +22,14 @@ const homeSources: Record<string, (home: Home) => Promise<unknown>> = {
 const privateExamples: Record<string, unknown> = {
   "home:calendar": {
     timezone: "Europe/London",
-    events: [{ title: "Dentist", location: "12 High Street", start: "2026-01-05T09:30:00Z", end: "2026-01-05T10:00:00Z", allDay: false }],
+    events: [{ title: "Dentist", url: "https://calendar.google.com/calendar/event?eid=example", location: "12 High Street", start: "2026-01-05T09:30:00Z", end: "2026-01-05T10:00:00Z", allDay: false }],
   },
 };
 
 const latest = new Map<string, Feed>();
 
 /** Fills in where and when, so the agent never needs the exact address. */
-function fillUrl(template: string, home: Home): string {
+export function fillUrl(template: string, home: Home): string {
   const today = new Intl.DateTimeFormat("en-CA", { timeZone: home.timezone }).format(new Date());
   return template
     .replaceAll("{lat}", home.lat.toFixed(4))

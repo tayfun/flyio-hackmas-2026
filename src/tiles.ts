@@ -19,6 +19,8 @@ export type Tile = {
   /** Public https, which may contain {lat}, {lon} and {today}, or one of our own home: sources. */
   sourceUrl: string;
   sourceName: string;
+  /** Where a person can check the data. Tiles from before this existed fall back to sourceUrl. */
+  sourcePage?: string;
   refreshSeconds: number;
   html: string;
 };

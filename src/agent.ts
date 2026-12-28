@@ -13,7 +13,8 @@ import {
 import { Type } from "typebox";
 import { BUILT_IN_IDS, builtInPlacements } from "./built-in.ts";
 import type { Home } from "./city.ts";
-import { isPrivate, readFeed, readForAgent } from "./feeds.ts";
+import { fillUrl, isPrivate, readFeed, readForAgent } from "./feeds.ts";
+import { checkUrl, isMissing } from "./fetcher.ts";
 import { type CityFacts, describeSituation, SYSTEM_PROMPT } from "./prompt.ts";
 import { allowSleep, findGateway, keepAwake } from "./sprite.ts";
 import { isTileId, type TileStore } from "./tiles.ts";
@@ -24,6 +25,7 @@ const RUN_LIMIT_MINUTES = 10;
 const MAX_TRIES_PER_TILE = 3;
 // Plenty for a tile. Some models allow far more, which could use up an account's rate limit.
 const MAX_OUTPUT_TOKENS = 32_000;
+const MAX_LINKS_CHECKED = 8;
 const SAMPLE_CHARACTERS = 6_000;
 const THINKING = "Thinking and writing";
 
@@ -165,6 +167,7 @@ export class Agent {
         freshness: Type.Union([Type.Literal("live"), Type.Literal("scheduled"), Type.Literal("daily")]),
         sourceUrl: Type.String(),
         sourceName: Type.String({ maxLength: 40, description: "Who provides the data" }),
+        sourcePage: Type.String({ description: "Web page where the person can check this data. May contain {lat}, {lon} and {today}" }),
         refreshSeconds: Type.Integer({ minimum: 60, maximum: 86_400 }),
         html: Type.String({ maxLength: 60_000 }),
       }),
@@ -176,9 +179,11 @@ export class Agent {
         try {
           await readFeed(tile.sourceUrl, home, tile.refreshSeconds);
           const version = this.#store.addVersion(tile);
-          const { problem, text } = await this.#trials.try({ id: tile.id, version, size });
+          const { problem, text, links = [] } = await this.#trials.try({ id: tile.id, version, size });
           const shows = text && !isPrivate(tile.sourceUrl) ? ` It shows: ${text}` : "";
           if (problem) throw new Error(problem + shows);
+          // Links in a private tile come from the private data, so nobody else gets to see them.
+          await checkLinks([fillUrl(tile.sourcePage, home), ...(isPrivate(tile.sourceUrl) ? [] : links)]);
           this.#store.show(tile.id, version, size);
           return reply(`The tile is on the dashboard.${shows}`);
         } catch (error) {
@@ -286,6 +291,18 @@ function findError(session: Session): string | undefined {
 
 function reply(text: string) {
   return { content: [{ type: "text" as const, text }], details: {} };
+}
+
+/** Models sometimes make up addresses, so the first few links must lead somewhere. */
+async function checkLinks(links: string[]): Promise<void> {
+  const urls = [...new Set(links)].slice(0, MAX_LINKS_CHECKED);
+  for (const url of urls) {
+    if (!URL.canParse(url)) throw new Error(`"${url}" isn't a full https address`);
+    checkUrl(url);
+  }
+  const missing = await Promise.all(urls.map(isMissing));
+  const dead = urls.filter((_url, index) => missing[index]);
+  if (dead.length) throw new Error(`These links lead nowhere: ${dead.join(", ")}`);
 }
 
 function hostOf(url: string): string {
