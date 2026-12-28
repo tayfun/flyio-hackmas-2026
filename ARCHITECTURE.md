@@ -65,7 +65,7 @@ flowchart TB
     server["server.ts<br/>web addresses"]
     agent["agent.ts, prompt.ts<br/>the agent and its tools"]
     trial["trial.ts<br/>asks the page to test a tile"]
-    store["tiles.ts<br/>saves everything"]
+    store["tiles.ts<br/>saves cities and tiles"]
     list["list.ts<br/>reminders, to-dos, notes"]
     builtin["built-in.ts<br/>the starting tiles"]
     frame["frame.ts<br/>the sealed frame"]
@@ -83,7 +83,6 @@ flowchart TB
     store --> builtin
     agent --> list
     server --> list
-    feeds --> list
     feeds --> city & fetcher
     pictures --> fetcher
   end
