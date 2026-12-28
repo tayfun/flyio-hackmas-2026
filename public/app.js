@@ -1,17 +1,16 @@
 // The page: runs the tiles in sealed frames, shows what the agent is doing, and sends requests.
 
 import { fillFrame, tryTile } from "./frames.js";
-import { makeMovable, withMoved } from "./move.js";
-import { makeResizable, setSize } from "./resize.js";
+import { makeGrid } from "./grid.js";
 
 const BUSY_POLL_MS = 500;
 const IDLE_POLL_MS = 60_000;
-const NEXT_SIZE = { small: "wide", wide: "tall", tall: "small" };
 
 const $ = (id) => document.getElementById(id);
 const shownTiles = new Map(); // id -> { element, version, refresh }
 let board;
 let boardTimer;
+let refreshes = 0;
 let isChangingHome = false;
 
 async function call(path, body) {
@@ -25,6 +24,15 @@ async function call(path, body) {
   return result;
 }
 
+const grid = makeGrid(
+  $("tiles"),
+  (arrangement) => call("/api/tile", { action: "arrange", ...arrangement }),
+  async (problem) => {
+    await refreshBoard(); // puts everything back if it couldn't be saved
+    if (problem) showMessage(problem);
+  },
+);
+
 /** The time in the city shown, wherever the page is opened. */
 const timeHere = (date) =>
   date.toLocaleTimeString("en-GB", { timeZone: board.home.timezone, hour: "2-digit", minute: "2-digit" });
@@ -34,13 +42,19 @@ const timeHere = (date) =>
 async function refreshBoard() {
   clearTimeout(boardTimer);
   try {
-    board = await call("/api/board");
-    applyLook(board.look);
+    const turn = ++refreshes;
+    const latest = await call("/api/board");
+    if (turn !== refreshes) return; // a newer answer is on its way
+    board = latest;
     showScreen();
-    if (!board.home) return;
+    if (!board.home) return applyLook(board.look);
     $("city").textContent = board.home.city;
     showAgent(board.agent);
-    showTiles(board.tiles);
+    if (!grid.isBusy) {
+      applyLook(board.look);
+      showTiles(board.tiles);
+      grid.show(board.tiles, board.places);
+    }
     $("undo").disabled = !board.canUndo || board.agent.busy;
     if (board.trial) void tryTile(board.trial, makeTile(board.trial), board.look.theme, call);
   } catch (error) {
@@ -80,7 +94,7 @@ function showTiles(tiles) {
     shownTiles.delete(id);
   }
 
-  tiles.forEach((tile, index) => {
+  for (const tile of tiles) {
     let shown = shownTiles.get(tile.id);
     if (shown?.version !== tile.version) {
       const element = makeTile(tile);
@@ -89,18 +103,16 @@ function showTiles(tiles) {
       else $("tiles").append(element);
       shown = { element, version: tile.version, refresh: connectTile(element, tile) };
       shownTiles.set(tile.id, shown);
+      grid.connect(element);
     }
     const { element } = shown;
-    if (!element.classList.contains("resizing")) setSize(element, tile.size);
     element.querySelector("[data-action=pin]").textContent = tile.pinned ? "Unpin" : "Pin";
-    // Ordering with CSS keeps the frames in place. Moving a frame would reload it.
-    element.style.order = index + 1;
-  });
+  }
 }
 
 function makeTile({ id, title, reason, size }) {
   const element = $("tile").content.firstElementChild.cloneNode(true);
-  setSize(element, size);
+  element.dataset.size = size;
   element.dataset.id = id;
   element.querySelector("h2").textContent = title;
   element.querySelector(".reason").textContent = reason;
@@ -129,17 +141,8 @@ function connectTile(element, tile) {
 
   element.querySelector(".actions").addEventListener("click", ({ target }) => {
     const { action } = target.dataset;
-    if (action) void change("/api/tile", { id: tile.id, action, size: NEXT_SIZE[element.dataset.size] });
-  });
-  makeResizable(element, async (size) => {
-    await change("/api/tile", { id: tile.id, action: "resize", size });
-    element.classList.remove("resizing");
-    showTiles(board.tiles); // puts the old size back if it couldn't be saved
-  });
-  makeMovable(element, async (target) => {
-    showTiles(withMoved(board.tiles, tile.id, target)); // at once, without waiting for the server
-    await change("/api/tile", { id: tile.id, action: "move", target });
-    showTiles(board.tiles); // puts it back if it couldn't be saved
+    if (action === "resize") grid.nextSize(tile.id);
+    else if (action) void change("/api/tile", { id: tile.id, action });
   });
   return refresh;
 }

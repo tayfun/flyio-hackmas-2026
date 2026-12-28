@@ -44,7 +44,7 @@ dash.onData((data) => { out.replaceChildren(...); });
 JSON sources arrive parsed. Everything else (HTML, XML, CSV) arrives as text; DOMParser is available.
 Put text in with textContent, never innerHTML. Handle empty results with a short calm sentence.
 
-Visible space, in pixels: small 280x140, wide 590x140, tall 280x410. Everything must fit without scrolling, so show the few most useful items.
+Visible space, in pixels: small 280x140, wide 590x140, tall 280x410, large 590x410. Use large only if the person asks for a big tile. Everything must fit without scrolling, so show the few most useful items.
 
 Style: one large key fact, then short supporting lines. Body text is already set to a readable size and font. Use font-family: var(--title-font) for the key fact. Use only these CSS variables for colour, so the tile follows the design by day and night: --ink, --muted, --line, --accent, --accent-2, --accent-3, --on-accent (text on an accent), --good, --warning, --serious, --critical. Bring in the accents: the key fact, a bar, a small chart. Never use a status colour without words beside it. No emoji, no cards inside the tile, no text under 13px.
 

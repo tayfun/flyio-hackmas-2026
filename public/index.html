@@ -49,14 +49,14 @@
 
     <template id="tile">
       <section class="tile">
-        <h2 title="Drag to move"></h2>
+        <h2></h2>
         <p class="reason"></p>
         <div class="body"></div>
         <footer>
           <a class="source" target="_blank" rel="noopener noreferrer"></a>
           <span class="actions">
             <button data-action="pin" class="link">Pin</button>
-            <button data-action="resize" class="link">Resize</button>
+            <button data-action="resize" class="link" title="Next size">Resize</button>
             <button data-action="remove" class="link">Remove</button>
           </span>
         </footer>
@@ -64,6 +64,7 @@
         <div data-edge="right"></div>
         <div data-edge="top"></div>
         <div data-edge="bottom"></div>
+        <div data-edge="bottom right"></div>
       </section>
     </template>
   </body>

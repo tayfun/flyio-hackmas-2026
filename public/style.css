@@ -1,4 +1,5 @@
 * { box-sizing: border-box; }
+html { scrollbar-gutter: stable; } /* so a scrollbar appearing never changes the number of columns */
 [hidden] { display: none !important; }
 body {
   margin: 0;
@@ -99,13 +100,23 @@ header { display: flex; align-items: baseline; gap: 14px; margin-bottom: 14px; }
 
 /* Tiles */
 #tiles {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 290px), 1fr));
-  grid-auto-rows: 262px;
-  grid-auto-flow: dense;
-  gap: 14px;
+  --gap: 14px;
+  --row: 262px;
+  --column: calc((100% - (var(--columns) - 1) * var(--gap)) / var(--columns));
+  position: relative;
+  height: calc(var(--rows) * (var(--row) + var(--gap)) - var(--gap));
   margin-top: 18px;
 }
+/* grid.js says which cell each tile is in */
+#tiles > * {
+  position: absolute;
+  left: calc(var(--x) * (var(--column) + var(--gap)));
+  top: calc(var(--y) * (var(--row) + var(--gap)));
+  width: calc(var(--w) * (var(--column) + var(--gap)) - var(--gap));
+  height: calc(var(--h) * (var(--row) + var(--gap)) - var(--gap));
+  transition: left 0.18s ease-out, top 0.18s ease-out, width 0.18s ease-out, height 0.18s ease-out;
+}
+.slot { border: 3px dashed var(--accent); border-radius: var(--radius); background: color-mix(in srgb, var(--accent) 12%, transparent); }
 .tile {
   position: relative;
   display: flex;
@@ -120,7 +131,6 @@ header { display: flex; align-items: baseline; gap: 14px; margin-bottom: 14px; }
 [data-panels="glass"] .tile { background: color-mix(in srgb, var(--panel) 86%, transparent); border-color: color-mix(in srgb, var(--panel) 60%, transparent); }
 [data-panels="outline"] .tile { border: 2px solid var(--ink); }
 [data-panels="shadow"] .tile { box-shadow: 0 10px 28px rgb(0 0 0 / 0.18); }
-.tile.tall { grid-row: span 2; }
 .tile h2 { display: flex; align-items: center; gap: 8px; font-size: 17px; line-height: 1.25; }
 .tile h2::before { content: ""; width: 10px; height: 10px; border-radius: min(var(--radius), 5px); background: var(--accent); }
 .tile:nth-child(3n + 2) h2::before { background: var(--accent-2); }
@@ -134,47 +144,41 @@ header { display: flex; align-items: baseline; gap: 14px; margin-bottom: 14px; }
 .tile .source:hover { color: var(--accent); }
 .tile .actions { display: flex; gap: 12px; opacity: 0; transition: opacity 0.15s; }
 .tile:hover .actions, .tile:focus-within .actions { opacity: 1; }
-/* The title is the handle for moving a tile */
+/* Drag a tile by its title or its empty parts */
 @media (hover: hover) {
-  .tile h2 { cursor: grab; user-select: none; }
+  .tile { cursor: grab; user-select: none; }
   .tile h2::after { content: "⠿"; margin-left: auto; color: var(--muted); opacity: 0; transition: opacity 0.15s; }
   .tile:hover h2::after { opacity: 1; }
 }
-.tile.moving { z-index: 3; opacity: 0.85; box-shadow: 0 16px 40px rgb(0 0 0 / 0.35); }
-.tile.moving h2 { cursor: grabbing; }
-.tile.target { outline: 3px dashed var(--accent); outline-offset: 3px; }
+#tiles > .moving { z-index: 3; opacity: 0.85; box-shadow: 0 16px 40px rgb(0 0 0 / 0.35); cursor: grabbing; transition: none; }
 
-/* Edges to drag, half in the gap between tiles. Touch screens have the Resize button, so edges don't get in the way of scrolling. */
+/* Edges and a corner to pull. They stop short of the middle of the gap, so neighbours don't get in each other's way.
+   Touch screens have the Resize button, so edges don't get in the way of scrolling. */
 [data-edge] { position: absolute; z-index: 1; }
-[data-edge="left"], [data-edge="right"] { top: 7px; bottom: 7px; width: 14px; cursor: ew-resize; }
-[data-edge="top"], [data-edge="bottom"] { left: 7px; right: 7px; height: 14px; cursor: ns-resize; }
-[data-edge="left"] { left: -8px; }
-[data-edge="right"] { right: -8px; }
-[data-edge="top"] { top: -8px; }
-[data-edge="bottom"] { bottom: -8px; }
+[data-edge="left"], [data-edge="right"] { top: 0; bottom: 0; width: 16px; cursor: ew-resize; }
+[data-edge="top"], [data-edge="bottom"] { left: 0; right: 0; height: 12px; cursor: ns-resize; }
+[data-edge="left"] { left: -7px; }
+[data-edge="right"] { right: -7px; }
+[data-edge="top"] { top: -7px; }
+[data-edge="bottom"] { bottom: -7px; }
+[data-edge="bottom right"] { right: -7px; bottom: -7px; width: 24px; height: 24px; cursor: nwse-resize; }
 [data-edge]::after { content: ""; position: absolute; inset: 0; margin: auto; border-radius: 2px; background: var(--accent); opacity: 0; transition: opacity 0.15s; }
 [data-edge="left"]::after, [data-edge="right"]::after { width: 4px; height: 44px; }
 [data-edge="top"]::after, [data-edge="bottom"]::after { width: 44px; height: 4px; }
+[data-edge="bottom right"]::after { inset: auto 5px 5px auto; width: 14px; height: 14px; background: none; border: solid var(--accent); border-width: 0 4px 4px 0; border-radius: 0 0 6px; }
 [data-edge]:hover::after, .resizing [data-edge]:active::after { opacity: 1; }
-.tile.resizing { z-index: 2; outline: 3px solid var(--accent); }
-[data-dragging] iframe { pointer-events: none; }
+#tiles > .resizing { z-index: 2; outline: 3px solid var(--accent); }
+/* Frames would swallow the mouse. They step aside while dragging, and already when it could start, so a quick pull works too. */
+[data-dragging] iframe, #tiles:has(:is([data-edge], h2, .reason, footer):hover) iframe { pointer-events: none; }
 @media (hover: none) { [data-edge] { display: none; } }
-@media (max-width: 699px) { [data-edge="left"], [data-edge="right"] { display: none; } }
 .tile.arriving { animation: arrive 0.5s ease-out; }
 @keyframes arrive { from { opacity: 0; transform: translateY(14px); } }
-@media (min-width: 700px) { .tile.wide { grid-column: span 2; } }
-@media (max-width: 699px) {
-  #tiles { grid-auto-rows: auto; }
-  .tile, .tile.tall { grid-row: auto; }
-  .tile:has(iframe) { height: 262px; }
-  .tile.tall:has(iframe) { height: 538px; }
-}
 @media (hover: none) { .tile .actions { opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
 
 /* New tiles are drawn here, at full size but out of sight, before they are shown. */
 #trial { position: fixed; top: 0; left: 0; opacity: 0; pointer-events: none; z-index: -1; }
 #trial .tile { width: 312px; height: 262px; }
-#trial .tile.wide { width: 622px; }
-#trial .tile.tall { height: 538px; }
+#trial .tile:is([data-size="wide"], [data-size="large"]) { width: 622px; }
+#trial .tile:is([data-size="tall"], [data-size="large"]) { height: 538px; }
 #agent button { white-space: nowrap; }

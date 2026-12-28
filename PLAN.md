@@ -85,7 +85,7 @@ Each version is one JSON file that never changes, so undo only switches version 
   "html": "…"
 }
 ```
-Size, pin and order belong to the dashboard, in `state.json`, with the user's preferences. The tile gets its data through one small bridge, `dash.onData(fn)`, which also reports errors.
+Size, pin, order and places belong to the dashboard, in `state.json`, with the user's preferences. Places are kept for each number of columns, so arranging tiles on a laptop doesn't spoil a wide screen. The tile gets its data through one small bridge, `dash.onData(fn)`, which also reports errors.
 
 ### Testing a tile
 The page finds the new tile when it polls, says it has started, draws it out of sight at full size, and reports errors, blank output, bad values or content that doesn't fit. No answer within 15 seconds means the tile froze. If no page is open, only the data is checked.
@@ -232,8 +232,8 @@ public/
   index.html, app.js, style.css
   frames.js      draws tiles and runs trials
   drag.js        follows the mouse during a drag
-  move.js        dragging a tile by its title to another place
-  resize.js      dragging a tile's edge, snapping to the sizes that exist
+  layout.js      where each tile goes: positions only, no page code
+  grid.js        draws that, and handles moving and resizing by mouse
   tile.css, bridge.js   placed inside each agent tile
 data/            plain files, not in git
   state.json

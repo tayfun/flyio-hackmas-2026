@@ -10,7 +10,7 @@ import { lookOf } from "./design.ts";
 import { fillUrl, isPrivate, readFeed, readWeather } from "./feeds.ts";
 import { FRAME_CSP, framedTile } from "./frame.ts";
 import { FIRST_BUILD } from "./prompt.ts";
-import { type Size, TileStore } from "./tiles.ts";
+import { type Places, type Size, SIZES, TileStore } from "./tiles.ts";
 import { TrialRoom } from "./trial.ts";
 
 const PORT = Number(process.env.PORT ?? 8080);
@@ -18,7 +18,7 @@ const HOST = process.env.HOST ?? "127.0.0.1";
 const MAX_BODY_BYTES = 20_000;
 const PAGE_CSP = "default-src 'self'; img-src 'self' data:; frame-src 'self'; frame-ancestors 'self'; base-uri 'none'; form-action 'self'";
 const FILE_TYPES: Record<string, string> = { ".html": "text/html", ".css": "text/css", ".js": "text/javascript" };
-const PAGE_FILES = ["index.html", "app.js", "drag.js", "frames.js", "move.js", "resize.js", "style.css"];
+const PAGE_FILES = ["index.html", "app.js", "drag.js", "frames.js", "grid.js", "layout.js", "style.css"];
 
 const store = new TileStore(process.env.DATA_DIR ?? "data");
 const trials = new TrialRoom();
@@ -50,6 +50,7 @@ async function getBoard() {
     home,
     look: lookOf(store.design, weather?.isDay === false ? "night" : "day"),
     tiles: store.placements.map(describe),
+    places: store.places,
     needsBuild: needsBuild(),
     canUndo: store.canUndo,
     agent: agent.activity,
@@ -71,7 +72,9 @@ async function getTileData(id: string, version: number) {
   return { data, fetchedAt, stale };
 }
 
-function changeTile({ id, action, size, target }: { id: string; action: string; size?: Size; target?: string }): void {
+type TileChange = { id: string; action: string; size?: Size; columns?: number; places?: Places };
+
+function changeTile({ id, action, size, columns, places }: TileChange): void {
   const placement = store.placements.find((tile) => tile.id === id);
   if (!placement) throw new UserError("That tile is no longer there");
   store.checkpoint();
@@ -79,17 +82,21 @@ function changeTile({ id, action, size, target }: { id: string; action: string; 
     const { title } = store.read(id, placement.version);
     store.remove(id);
     store.setPreferences([...store.preferences, `Don't show "${title}"`]);
-  } else if (action === "resize" && (size === "small" || size === "wide" || size === "tall")) {
+  } else if (action === "arrange" && size && SIZES.includes(size) && isCell(columns) && areCells(places)) {
     store.resize(id, size);
-    store.pin(id, true);
-  } else if (action === "move" && target && store.placements.some((tile) => tile.id === target)) {
-    store.move(id, target);
+    store.arrange(columns, places);
     store.pin(id, true);
   } else if (action === "pin") {
     store.pin(id, !placement.pinned);
   } else {
     throw new UserError("Unknown change");
   }
+}
+
+const isCell = (value: unknown): value is number => Number.isInteger(value) && Number(value) >= 0 && Number(value) < 1000;
+
+function areCells(places: unknown): places is Places {
+  return typeof places === "object" && places !== null && Object.values(places).every((place) => isCell(place?.x) && isCell(place?.y));
 }
 
 type Handler = (input: any) => unknown;

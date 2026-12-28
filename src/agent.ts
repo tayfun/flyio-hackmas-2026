@@ -18,7 +18,7 @@ import { type CityFacts, fillUrl, isPrivate, readCityFacts, readFeed, readForAge
 import { checkUrl } from "./fetcher.ts";
 import { describeSituation, SYSTEM_PROMPT } from "./prompt.ts";
 import { allowSleep, findGateway, keepAwake } from "./sprite.ts";
-import { isTileId, type TileStore } from "./tiles.ts";
+import { isTileId, SIZES, type TileStore } from "./tiles.ts";
 import type { TrialRoom } from "./trial.ts";
 
 const DEFAULT_MODEL = "anthropic/claude-opus-5-6";
@@ -28,6 +28,8 @@ const MAX_TRIES_PER_TILE = 2;
 const MAX_OUTPUT_TOKENS = 32_000;
 const SAMPLE_CHARACTERS = 6_000;
 const THINKING = "Thinking and writing";
+
+const oneOf = <T extends string>(values: readonly T[]) => Type.Union(values.map((value) => Type.Literal(value)));
 
 type Session = Awaited<ReturnType<typeof createAgentSession>>["session"];
 type Task = { home: Home; request: string; askedByUser: boolean };
@@ -166,7 +168,7 @@ export class Agent {
         id: Type.String({ description: "Short lowercase name with dashes. Reuse it to replace a tile" }),
         title: Type.String({ maxLength: 40 }),
         reason: Type.String({ maxLength: 120, description: "Empty for a built-in tile" }),
-        size: Type.Union([Type.Literal("small"), Type.Literal("wide"), Type.Literal("tall")]),
+        size: oneOf(SIZES),
         freshness: Type.Union([Type.Literal("live"), Type.Literal("scheduled"), Type.Literal("daily")]),
         sourceUrl: Type.String(),
         sourceName: Type.String({ maxLength: 40, description: "Who provides the data" }),
@@ -210,7 +212,7 @@ export class Agent {
           Type.Array(
             Type.Object({
               id: Type.String(),
-              size: Type.Union([Type.Literal("small"), Type.Literal("wide"), Type.Literal("tall")]),
+              size: oneOf(SIZES),
             }),
           ),
         ),
@@ -247,7 +249,6 @@ export class Agent {
       ink: colour,
       accents: Type.Array(colour, { minItems: 3, maxItems: 3, description: "Clearly different from each other" }),
     });
-    const oneOf = <T extends string>(values: readonly T[]) => Type.Union(values.map((value) => Type.Literal(value)));
     const setDesign = defineTool({
       name: "set_design",
       label: "Set the design",

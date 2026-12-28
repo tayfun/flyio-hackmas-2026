@@ -74,17 +74,19 @@ test("built-in tiles can be changed, removed and undone like any other", () => {
   assert.match(store.read("clock", 0).html, /dash\.onData/);
 });
 
-test("a tile can be moved to the place of another, and back", () => {
+test("an arrangement is kept for each number of columns, and undo brings back the last one", () => {
   const { store } = newStore();
   const order = () => store.placements.map(({ id }) => id).join(" ");
-  for (const id of ["one", "two", "three", "four"]) store.show(id, 1, "small");
+  for (const id of ["one", "two", "three"]) store.show(id, 1, "small");
   store.checkpoint();
-  store.move("one", "three");
-  assert.equal(order(), "two three one four");
-  store.move("four", "two");
-  assert.equal(order(), "four two three one");
+  const places = { one: { x: 1, y: 1 }, two: { x: 0, y: 0 }, three: { x: 0, y: 1 } };
+  store.arrange(2, places);
+  store.arrange(1, { two: { x: 0, y: 0 } });
+  assert.deepEqual(store.places[2], places);
+  assert.equal(order(), "two three one");
   store.undo();
-  assert.equal(order(), "one two three four");
+  assert.deepEqual(store.places, {});
+  assert.equal(order(), "one two three");
 });
 
 test("undo brings back the design too, and each city has its own", () => {

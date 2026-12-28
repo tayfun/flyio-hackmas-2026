@@ -9,7 +9,8 @@ import { builtInPlacements, readBuiltIn } from "./built-in.ts";
 import type { Home } from "./city.ts";
 import type { Design } from "./design.ts";
 
-export type Size = "small" | "wide" | "tall";
+export const SIZES = ["small", "wide", "tall", "large"] as const;
+export type Size = (typeof SIZES)[number];
 
 export type Tile = {
   id: string;
@@ -28,8 +29,17 @@ export type Tile = {
 
 export type Placement = { id: string; version: number; size: Size; pinned: boolean };
 
-type Checkpoint = { tiles: Placement[]; preferences: string[]; design?: Design };
-type Board = { tiles: Placement[]; design?: Design; history: Checkpoint[] };
+/** Where tiles are on the grid, in cells. */
+export type Places = Record<string, { x: number; y: number }>;
+
+type Arrangement = {
+  tiles: Placement[];
+  /** What the person arranged, for each number of columns that fits on a screen. Other tiles fill the free spots. */
+  places?: Record<number, Places>;
+  design?: Design;
+};
+type Checkpoint = Arrangement & { preferences: string[] };
+type Board = Arrangement & { history: Checkpoint[] };
 type State = { home?: Home; preferences: string[]; boards: Record<string, Board> };
 
 const HISTORY_LIMIT = 20;
@@ -57,6 +67,10 @@ export class TileStore {
 
   get placements(): readonly Placement[] {
     return this.#board.tiles;
+  }
+
+  get places(): Record<number, Places> {
+    return this.#board.places ?? {};
   }
 
   /** Undefined until someone has chosen one. */
@@ -114,15 +128,21 @@ export class TileStore {
   }
 
   undo(): void {
-    const { tiles, preferences, design } = this.#board.history.pop() ?? this.#current();
+    const { tiles, places, preferences, design } = this.#board.history.pop() ?? this.#current();
     this.#board.tiles = tiles;
+    this.#board.places = places;
     this.#board.design = design;
     this.#state.preferences = preferences;
     this.#save();
   }
 
   #current(): Checkpoint {
-    return structuredClone({ tiles: this.#board.tiles, preferences: this.#state.preferences, design: this.#board.design });
+    return structuredClone({
+      tiles: this.#board.tiles,
+      places: this.#board.places,
+      preferences: this.#state.preferences,
+      design: this.#board.design,
+    });
   }
 
   /** Shows a version, in the tile's current place if it has one. */
@@ -150,20 +170,19 @@ export class TileStore {
     this.#save();
   }
 
-  /** Puts a tile in the place of another one. The ones between shift along. */
-  move(id: string, targetId: string): void {
-    const { tiles } = this.#board;
-    const from = tiles.findIndex((tile) => tile.id === id);
-    const to = tiles.findIndex((tile) => tile.id === targetId);
-    if (from < 0 || to < 0) throw new Error("No such tile");
-    tiles.splice(to, 0, ...tiles.splice(from, 1));
+  /** Keeps where a person put the tiles, and puts the list in the same order for screens of another size. */
+  arrange(columns: number, places: Places): void {
+    this.#board.places = { ...this.#board.places, [columns]: places };
+    const rank = ({ id }: Placement) => (places[id] ? places[id].y * columns + places[id].x : Infinity);
+    this.#board.tiles.sort((a, b) => rank(a) - rank(b) || 0);
     this.#save();
   }
 
-  /** Puts the named tiles first, in that order. The rest keep theirs. */
+  /** Puts the named tiles first, in that order. The rest keep theirs. Replaces what was arranged by hand. */
   reorder(ids: string[]): void {
     const rank = (id: string) => (ids.includes(id) ? ids.indexOf(id) : ids.length);
     this.#board.tiles.sort((a, b) => rank(a.id) - rank(b.id));
+    delete this.#board.places;
     this.#save();
   }
 
