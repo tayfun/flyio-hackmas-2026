@@ -107,6 +107,7 @@ header { display: flex; align-items: baseline; gap: 14px; margin-bottom: 14px; }
   margin-top: 18px;
 }
 .tile {
+  position: relative;
   display: flex;
   flex-direction: column;
   min-width: 0;
@@ -133,6 +134,22 @@ header { display: flex; align-items: baseline; gap: 14px; margin-bottom: 14px; }
 .tile .source:hover { color: var(--accent); }
 .tile .actions { display: flex; gap: 12px; opacity: 0; transition: opacity 0.15s; }
 .tile:hover .actions, .tile:focus-within .actions { opacity: 1; }
+/* Edges to drag, half in the gap between tiles. Touch screens have the Resize button, so edges don't get in the way of scrolling. */
+[data-edge] { position: absolute; z-index: 1; }
+[data-edge="left"], [data-edge="right"] { top: 7px; bottom: 7px; width: 14px; cursor: ew-resize; }
+[data-edge="top"], [data-edge="bottom"] { left: 7px; right: 7px; height: 14px; cursor: ns-resize; }
+[data-edge="left"] { left: -8px; }
+[data-edge="right"] { right: -8px; }
+[data-edge="top"] { top: -8px; }
+[data-edge="bottom"] { bottom: -8px; }
+[data-edge]::after { content: ""; position: absolute; inset: 0; margin: auto; border-radius: 2px; background: var(--accent); opacity: 0; transition: opacity 0.15s; }
+[data-edge="left"]::after, [data-edge="right"]::after { width: 4px; height: 44px; }
+[data-edge="top"]::after, [data-edge="bottom"]::after { width: 44px; height: 4px; }
+[data-edge]:hover::after, .resizing [data-edge]:active::after { opacity: 1; }
+.tile.resizing { z-index: 2; outline: 3px solid var(--accent); user-select: none; }
+#tiles:has(.resizing) iframe { pointer-events: none; }
+@media (hover: none) { [data-edge] { display: none; } }
+@media (max-width: 699px) { [data-edge="left"], [data-edge="right"] { display: none; } }
 .tile.arriving { animation: arrive 0.5s ease-out; }
 @keyframes arrive { from { opacity: 0; transform: translateY(14px); } }
 @media (min-width: 700px) { .tile.wide { grid-column: span 2; } }

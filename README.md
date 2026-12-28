@@ -11,6 +11,7 @@ Built for [Fly.io Hack-mas 2026](https://fly.io/hackmas). It runs on a [Fly Spri
 - Tiles run in sealed frames with no internet access. The agent can restyle your calendar tile, but only ever sees an invented example of its data.
 - Each city gets its own design. Ask for another look, such as "dark, neon, retro arcade", and it's remembered for the next city too.
 - Everything can be checked: each tile links to its source, and listed items link to their own pages.
+- Drag a tile's edge to make it wider or taller. It snaps between the sizes that exist.
 - Every tile can be pinned, resized, removed or changed by asking, including the clock and the other built-in ones. Your choices win, and undo brings things back.
 
 [PLAN.md](PLAN.md) has the design and the reasons behind it.

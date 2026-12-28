@@ -231,7 +231,7 @@ mock/
 public/
   index.html, app.js, style.css
   frames.js      draws tiles and runs trials
-  theme.css      day and night colours, shared with tiles
+  resize.js      dragging a tile's edge, snapping to the sizes that exist
   tile.css, bridge.js   placed inside each agent tile
 data/            plain files, not in git
   state.json

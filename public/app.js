@@ -1,6 +1,7 @@
 // The page: runs the tiles in sealed frames, shows what the agent is doing, and sends requests.
 
 import { fillFrame, tryTile } from "./frames.js";
+import { makeResizable, setSize } from "./resize.js";
 
 const BUSY_POLL_MS = 500;
 const IDLE_POLL_MS = 60_000;
@@ -89,8 +90,7 @@ function showTiles(tiles) {
       shownTiles.set(tile.id, shown);
     }
     const { element } = shown;
-    for (const size of Object.keys(NEXT_SIZE)) element.classList.toggle(size, size === tile.size);
-    element.dataset.size = tile.size;
+    if (!element.classList.contains("resizing")) setSize(element, tile.size);
     element.querySelector("[data-action=pin]").textContent = tile.pinned ? "Unpin" : "Pin";
     // Ordering with CSS keeps the frames in place. Moving a frame would reload it.
     element.style.order = index + 1;
@@ -99,7 +99,7 @@ function showTiles(tiles) {
 
 function makeTile({ id, title, reason, size }) {
   const element = $("tile").content.firstElementChild.cloneNode(true);
-  element.classList.add(size);
+  setSize(element, size);
   element.dataset.id = id;
   element.querySelector("h2").textContent = title;
   element.querySelector(".reason").textContent = reason;
@@ -129,6 +129,11 @@ function connectTile(element, tile) {
   element.querySelector(".actions").addEventListener("click", ({ target }) => {
     const { action } = target.dataset;
     if (action) void change("/api/tile", { id: tile.id, action, size: NEXT_SIZE[element.dataset.size] });
+  });
+  makeResizable(element, async (size) => {
+    await change("/api/tile", { id: tile.id, action: "resize", size });
+    element.classList.remove("resizing");
+    showTiles(board.tiles); // puts the old size back if it couldn't be saved
   });
   return refresh;
 }
