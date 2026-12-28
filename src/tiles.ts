@@ -3,11 +3,12 @@
 // A tile version never changes once written. The board is a list of which version to show, so
 // undo only has to bring back an earlier list (and the design and preferences that went with it).
 
-import { mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
-import { dirname, join } from "node:path";
-import { builtInPlacements, readBuiltIn } from "./built-in.ts";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { LIST_TILE, readBuiltIn, startingTiles } from "./built-in.ts";
 import type { Home } from "./city.ts";
 import type { Design } from "./design.ts";
+import { readJson, writeJson } from "./files.ts";
 
 export const SIZES = ["small", "wide", "tall", "large"] as const;
 export type Size = (typeof SIZES)[number];
@@ -61,11 +62,7 @@ export class TileStore {
 
   constructor(folder: string) {
     this.#folder = folder;
-    try {
-      this.#state = JSON.parse(readFileSync(this.#statePath, "utf8"));
-    } catch (error) {
-      if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
-    }
+    this.#state = readJson(this.#statePath) ?? this.#state;
     if (this.home) this.#board.home = this.home; // saved before there was a list of cities
   }
 
@@ -139,7 +136,7 @@ export class TileStore {
     const last = this.placements.find(({ id }) => id === tile.id)?.version ?? 0;
     let version = last + 1;
     while (this.#exists(tile.id, version)) version++;
-    writeFile(this.#tilePath(tile.id, version), JSON.stringify(tile, null, 2));
+    writeJson(this.#tilePath(tile.id, version), tile);
     return version;
   }
 
@@ -187,6 +184,13 @@ export class TileStore {
     if (placement) Object.assign(placement, { version, size });
     else this.#board.tiles.push({ id, version, size, pinned: false });
     this.#save();
+  }
+
+  /** Puts the to-do list on the board, unless it's there already or the person took it off. */
+  showList(): void {
+    const { id, version, size } = LIST_TILE;
+    if (this.#find(id) || this.preferences.includes(hides(this.read(id, version).title))) return;
+    this.show(id, version, size);
   }
 
   setPicture(id: string, picture: string | undefined): void {
@@ -238,7 +242,7 @@ export class TileStore {
   }
 
   get #board(): Board {
-    return (this.#state.boards[this.#cityKey] ??= { tiles: this.home ? builtInPlacements(this.home) : [], history: [] });
+    return (this.#state.boards[this.#cityKey] ??= { tiles: this.home ? startingTiles(this.home) : [], history: [] });
   }
 
   get #statePath(): string {
@@ -260,7 +264,7 @@ export class TileStore {
   }
 
   #save(): void {
-    writeFile(this.#statePath, JSON.stringify(this.#state, null, 2));
+    writeJson(this.#statePath, this.#state);
   }
 }
 
@@ -268,9 +272,7 @@ export function isTileId(id: string): boolean {
   return /^[a-z0-9-]{1,40}$/.test(id);
 }
 
-/** Replaces the file in one step, so a crash never leaves half of it. */
-function writeFile(path: string, content: string): void {
-  mkdirSync(dirname(path), { recursive: true });
-  writeFileSync(`${path}.tmp`, content);
-  renameSync(`${path}.tmp`, path);
+/** What's remembered when someone removes a tile. */
+export function hides(title: string): string {
+  return `Don't show "${title}"`;
 }

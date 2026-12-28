@@ -142,6 +142,7 @@ const { session } = await createAgentSession({
 | `try_source` | Fetches a candidate URL through the safe fetcher and returns a sample |
 | `read_tile` | Returns a tile's HTML, so part of it can be changed |
 | `save_tile` | Stores a version, tests it, throws if it fails |
+| `update_list` | Adds, changes, ticks off or removes reminders, to-dos and notes |
 | `set_design` | Restyles the whole dashboard. Not offered if a design is already chosen and the person didn't ask |
 | `update_dashboard` | Orders, resizes, removes or restores tiles, and saves preferences the user stated |
 

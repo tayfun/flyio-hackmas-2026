@@ -203,7 +203,7 @@ header { display: flex; align-items: baseline; gap: 14px; margin-bottom: 14px; }
 .tile footer { display: flex; justify-content: space-between; gap: 10px; min-height: 28px; align-items: center; color: var(--muted); font-size: 13px; }
 .tile .source { color: inherit; text-decoration-color: var(--line); text-underline-offset: 3px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .tile .source:hover { color: var(--accent); }
-.tile .actions { display: flex; gap: 12px; opacity: 0; transition: opacity 0.15s; }
+.tile .actions { margin-left: auto; display: flex; gap: 12px; opacity: 0; transition: opacity 0.15s; }
 .tile:hover .actions, .tile:focus-within .actions { opacity: 1; }
 /* Drag a tile by its title or its empty parts */
 @media (hover: hover) {
@@ -264,6 +264,15 @@ header { display: flex; align-items: baseline; gap: 14px; margin-bottom: 14px; }
 #close-status, #history form button { flex: none; width: 36px; height: 36px; padding: 0; color: inherit; background: none; font-weight: 400; }
 :is(#close-status, #history form button):hover { background: color-mix(in srgb, currentColor 15%, transparent); }
 
+/* Reminders that are due, see alerts.js */
+#alert { width: min(460px, calc(100vw - 32px)); max-height: 80vh; padding: 24px; color: var(--ink); background: var(--panel); border: 2px solid var(--accent); border-radius: var(--radius); }
+#alert h2 { font-size: 15px; color: var(--muted); outline: none; }
+#alert li { padding-top: 16px; }
+#alert li + li { margin-top: 18px; border-top: 1px solid var(--line); }
+#alert strong { display: block; font: 700 27px/1.2 var(--title-font); overflow-wrap: anywhere; }
+#alert time { display: block; margin-top: 4px; color: var(--muted); }
+#alert li div { display: flex; gap: 8px; margin-top: 16px; }
+
 /* History. The box inside fills the dialog, so a click on the dialog itself is a click outside. */
 #history {
   width: min(620px, calc(100vw - 32px));
@@ -274,7 +283,7 @@ header { display: flex; align-items: baseline; gap: 14px; margin-bottom: 14px; }
   border: 1px solid var(--line);
   border-radius: var(--radius);
 }
-#history::backdrop, .backdrop { background: rgb(0 0 0 / 0.4); backdrop-filter: blur(9px); }
+dialog::backdrop, .backdrop { background: rgb(0 0 0 / 0.4); backdrop-filter: blur(9px); }
 #history > div { padding: 20px 22px; }
 #history form { align-items: center; justify-content: space-between; }
 #runs li { padding: 14px 0; border-top: 1px solid var(--line); overflow-wrap: anywhere; }

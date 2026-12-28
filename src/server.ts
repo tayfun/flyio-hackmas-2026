@@ -7,10 +7,11 @@ import { Agent } from "./agent.ts";
 import { BUILT_IN_IDS } from "./built-in.ts";
 import { findAddresses, getTimezone, type Home } from "./city.ts";
 import { lookOf } from "./design.ts";
-import { fillUrl, isPrivate, mentions, readFeed, readWeather } from "./feeds.ts";
+import { fillUrl, isPrivate, LIST_SOURCE, mentions, readFeed, readWeather } from "./feeds.ts";
 import { FRAME_CSP, framedTile } from "./frame.ts";
 import { FIRST_BUILD } from "./prompt.ts";
-import { type Places, type Size, SIZES, TileStore } from "./tiles.ts";
+import { list } from "./list.ts";
+import { hides, type Places, type Size, SIZES, TileStore } from "./tiles.ts";
 import { fetchImage } from "./fetcher.ts";
 import { findPicture } from "./pictures.ts";
 import { canSpeak, speak } from "./speech.ts";
@@ -22,7 +23,7 @@ const HOST = process.env.HOST ?? "127.0.0.1";
 const MAX_BODY_BYTES = 20_000;
 const PAGE_CSP = "default-src 'self'; img-src 'self' data:; frame-src 'self'; frame-ancestors 'self'; base-uri 'none'; form-action 'self'";
 const FILE_TYPES: Record<string, string> = { ".html": "text/html", ".css": "text/css", ".js": "text/javascript", ".svg": "image/svg+xml", ".png": "image/png" };
-const PAGE_FILES = ["index.html", "app.js", "drag.js", "frames.js", "grid.js", "icon.svg", "layout.js", "listen.js", "og.png", "reveal.js", "style.css", "voice.js"];
+const PAGE_FILES = ["index.html", "alerts.js", "app.js", "drag.js", "frames.js", "grid.js", "icon.svg", "layout.js", "listen.js", "og.png", "reveal.js", "style.css", "voice.js"];
 
 const store = new TileStore(process.env.DATA_DIR ?? "data");
 const trials = new TrialRoom();
@@ -46,7 +47,7 @@ async function getBoard() {
   if (!home) return { home: null, look: lookOf(undefined, "day") };
   const describe = <T extends { id: string; version: number }>(shown: T) => {
     const { html, sourceUrl, sourcePage = sourceUrl, ...tile } = store.read(shown.id, shown.version);
-    return { ...tile, ...shown, sourcePage: fillUrl(sourcePage, home), isPrivate: isPrivate(sourceUrl) };
+    return { ...tile, ...shown, sourcePage: fillUrl(sourcePage, home), isPrivate: isPrivate(sourceUrl), isList: sourceUrl === LIST_SOURCE };
   };
   const trial = trials.current;
   const weather = await readWeather(home).catch(() => undefined); // only sets the colours
@@ -57,6 +58,7 @@ async function getBoard() {
     picture: store.design?.picture ?? home.city,
     tiles: store.placements.map(describe),
     places: store.places,
+    items: list.items,
     needsBuild: needsBuild(),
     canUndo: store.canUndo,
     agent: agent.activity,
@@ -88,7 +90,7 @@ function changeTile({ id, action, size, columns, places }: TileChange): void {
   if (action === "remove") {
     const { title } = store.read(id, placement.version);
     store.remove(id);
-    store.setPreferences([...store.preferences, `Don't show "${title}"`]);
+    store.setPreferences([...store.preferences, hides(title)]);
   } else if (action === "arrange" && size && SIZES.includes(size) && isCell(columns) && areCells(places)) {
     store.resize(id, size);
     store.arrange(columns, places);
@@ -110,6 +112,7 @@ function openCity(home: Home): void {
   if (agent.activity.busy) throw new UserError("The agent is still busy. Stop it or wait before changing city");
   agent.dismiss(); // its answer was about the other city
   store.setHome(home);
+  if (list.items.some(({ done }) => !done)) store.showList();
 }
 
 type Handler = (input: any) => unknown;
@@ -154,6 +157,12 @@ const postRoutes: Record<string, Handler> = {
   "/api/stop": () => agent.stop(),
   "/api/dismiss": () => agent.dismiss(),
   "/api/tile": changeTile,
+  "/api/item": ({ id, action }) => {
+    if (!list.items.some((item) => item.id === id)) throw new UserError("That's no longer on your list");
+    if (action === "dismiss") list.dismiss(id);
+    else if (action === "done" || action === "not done") list.setDone(id, action === "done");
+    else throw new UserError("Unknown change");
+  },
   "/api/summary": async () => {
     if (!(await canSpeak())) throw new UserError("Connect Deepgram to the Sprite to hear your day");
     return speak(await summariseDay(requireHome(), store.placements.map(({ id }) => id)));

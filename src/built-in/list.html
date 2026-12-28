@@ -1,0 +1,65 @@
+<style>
+  body { height: 100vh; display: flex; flex-direction: column; gap: 10px; }
+  #next { display: grid; gap: 2px; }
+  #next b { font: 700 34px/1.1 var(--title-font); color: var(--accent); }
+  #next span { font-size: 17px; font-weight: 600; overflow-wrap: anywhere; }
+  small { font-size: 14px; color: var(--muted); }
+  #items { flex: 1; min-height: 0; overflow-y: auto; scrollbar-width: thin; }
+  label { display: grid; grid-template-columns: 18px 1fr auto; gap: 10px; align-items: baseline; padding: 8px 0; border-top: 1px solid var(--line); cursor: pointer; overflow-wrap: anywhere; }
+  input { width: 17px; height: 17px; margin: 0; accent-color: var(--accent); translate: 0 3px; cursor: inherit; }
+  .done { opacity: 0.5; }
+  .done span { text-decoration: line-through; }
+  .late small { color: var(--critical); }
+</style>
+<div id="next"></div>
+<div id="items"></div>
+<script>
+  let timer;
+  function make(tag, text, ...children) {
+    const element = document.createElement(tag);
+    element.textContent = text;
+    element.append(...children);
+    return element;
+  }
+  function left(due) {
+    const seconds = Math.max(0, Math.ceil((new Date(due) - Date.now()) / 1000));
+    const [days, hours, minutes] = [Math.floor(seconds / 86400), Math.floor(seconds / 3600) % 24, Math.floor(seconds / 60) % 60];
+    if (days) return `${days} d ${hours} h`;
+    if (hours) return `${hours} h ${minutes} min`;
+    return `${minutes}:${String(seconds % 60).padStart(2, "0")}`;
+  }
+  dash.onData(({ items, timezone }) => {
+    clearInterval(timer);
+    const time = (due) => {
+      const day = (date) => date.toLocaleDateString("en-GB", { timeZone: timezone, weekday: "short", day: "numeric", month: "short" });
+      const clock = new Date(due).toLocaleTimeString("en-GB", { timeZone: timezone, hour: "2-digit", minute: "2-digit" });
+      return day(new Date(due)) === day(new Date()) ? clock : `${day(new Date(due))}, ${clock}`;
+    };
+    const draw = () => {
+      const upcoming = items.find(({ due, done }) => due && !done && new Date(due) > Date.now());
+      const countdown = make("b", "");
+      next.replaceChildren(...(upcoming ? [countdown, make("span", upcoming.text), make("small", time(upcoming.due))] : []));
+      const tick = () => {
+        if (upcoming && new Date(upcoming.due) <= Date.now()) return draw(); // on to the next one
+        if (upcoming) countdown.textContent = left(upcoming.due);
+      };
+      clearInterval(timer);
+      timer = setInterval(tick, 1000);
+      tick();
+      showItems();
+    };
+    const showItems = () => {
+      if (!items.length) return document.getElementById("items").replaceChildren("Nothing here. Ask for a reminder, a to-do or a note.");
+      document.getElementById("items").replaceChildren(...items.map(({ id, text, due, done }) => {
+        const box = make("input", "");
+        box.type = "checkbox";
+        box.checked = Boolean(done);
+        box.addEventListener("change", () => dash.setDone(id, box.checked));
+        const row = make("label", "", box, make("span", text), make("small", due ? time(due) : ""));
+        row.className = done ? "done" : due && new Date(due) <= Date.now() ? "late" : "";
+        return row;
+      }));
+    };
+    draw();
+  });
+</script>

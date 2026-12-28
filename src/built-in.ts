@@ -31,6 +31,10 @@ const BUILT_IN = [
     title: "Air quality", freshness: "live", sourceUrl: "home:air", sourceName: "Open-Meteo",
     sourcePage: "https://open-meteo.com/en/docs/air-quality-api?latitude={lat}&longitude={lon}&current=us_aqi,pm2_5", refreshSeconds: 600,
   }),
+  builtIn("list", "tall", {
+    title: "Reminders and to-dos", freshness: "live", sourceUrl: "home:list", sourceName: "",
+    refreshSeconds: 3600, // the page also loads it after every change
+  }),
 ];
 
 export const BUILT_IN_IDS = BUILT_IN.map(({ tile }) => tile.id);
@@ -41,9 +45,12 @@ export function readBuiltIn(id: string): Tile {
   return found.tile;
 }
 
-/** The built-in tiles that have something to show at this address. */
-export function builtInPlacements(home: Home): Placement[] {
-  const useful = BUILT_IN.filter(({ tile }) => tile.id !== "departures" || hasDepartures(home));
+/** Appears when there's something on the list. */
+export const LIST_TILE: Placement = { id: "list", version: 0, size: "tall", pinned: false };
+
+/** The other built-in tiles, if they have something to show at this address. */
+export function startingTiles(home: Home): Placement[] {
+  const useful = BUILT_IN.filter(({ tile }) => tile.id !== LIST_TILE.id && (tile.id !== "departures" || hasDepartures(home)));
   return useful.map(({ size, tile }) => ({
     id: tile.id,
     version: 0,

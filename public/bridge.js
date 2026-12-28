@@ -74,5 +74,9 @@
       draw = callback;
       deliver();
     },
+    /** Ticks something off the person's list. Only works in tiles that show it, right after a click. */
+    setDone(id, isDone) {
+      post({ kind: "set done", id, isDone });
+    },
   });
 })();

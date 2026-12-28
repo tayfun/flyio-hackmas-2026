@@ -20,7 +20,7 @@ test("the agent gets an invented calendar, without the real one being read", asy
 });
 
 test("every built-in tile has a page where its data can be checked", () => {
-  for (const id of BUILT_IN_IDS) checkUrl(fillUrl(readBuiltIn(id).sourcePage ?? "", home));
+  for (const id of BUILT_IN_IDS.filter((id) => id !== "list")) checkUrl(fillUrl(readBuiltIn(id).sourcePage ?? "", home));
 });
 
 test("unknown home: sources are refused", async () => {

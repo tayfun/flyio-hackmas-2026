@@ -4,13 +4,16 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { BUILT_IN_IDS } from "../src/built-in.ts";
-import { type Tile, TileStore } from "../src/tiles.ts";
+import { hides, type Tile, TileStore } from "../src/tiles.ts";
 
 const london = { label: "London", city: "London", country: "United Kingdom", lat: 51.5, lon: -0.1, timezone: "Europe/London" };
 const delhi = { label: "Delhi", city: "New Delhi", country: "India", lat: 28.6, lon: 77.2, timezone: "Asia/Kolkata" };
 const tile = (id: string, html = "<p>1</p>"): Tile => ({
   id, html, title: id, reason: "", freshness: "live", sourceUrl: "https://example.com", sourceName: "", refreshSeconds: 60,
 });
+
+// The list only appears when there is something on it.
+const STARTING_IDS = BUILT_IN_IDS.filter((id) => id !== "list");
 
 function newStore() {
   const folder = mkdtempSync(join(tmpdir(), "tiles-"));
@@ -53,7 +56,7 @@ test("each city keeps its own board, and everything survives a restart", () => {
   store.setPreferences(["No football"]);
   store.setHome(delhi);
   // Delhi has no live transport source, so it has no departures tile.
-  assert.deepEqual(store.placements.map(({ id }) => id), BUILT_IN_IDS.filter((id) => id !== "departures"));
+  assert.deepEqual(store.placements.map(({ id }) => id), STARTING_IDS.filter((id) => id !== "departures"));
 
   const reopened = new TileStore(folder);
   assert.equal(reopened.home?.city, "New Delhi");
@@ -70,7 +73,7 @@ test("built-in tiles can be changed, removed and undone like any other", () => {
   assert.equal(store.read("clock", 1).html, "<p>12h</p>");
   store.remove("departures");
   store.undo();
-  assert.deepEqual(store.placements.map(({ id }) => id), BUILT_IN_IDS);
+  assert.deepEqual(store.placements.map(({ id }) => id), STARTING_IDS);
   assert.match(store.read("clock", 0).html, /dash\.onData/);
 });
 
@@ -137,4 +140,15 @@ test("cities stay in the list with their own tiles, until removed", () => {
   assert.equal(store.placements[0]?.id, "bus");
   store.forgetHome("Delhi");
   assert.equal(new TileStore(folder).homes.length, 1);
+});
+
+test("the list appears once, and not after the person removed it", () => {
+  const { store } = newStore();
+  store.showList();
+  store.showList();
+  assert.deepEqual(store.placements.map(({ id }) => id), ["list"]);
+  store.remove("list");
+  store.setPreferences([hides("Reminders and to-dos")]);
+  store.showList();
+  assert.deepEqual(store.placements, []);
 });

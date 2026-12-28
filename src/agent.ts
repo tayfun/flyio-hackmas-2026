@@ -11,12 +11,13 @@ import {
   SettingsManager,
 } from "@earendil-works/pi-coding-agent";
 import { Type } from "typebox";
-import { BUILT_IN_IDS, builtInPlacements } from "./built-in.ts";
+import { BUILT_IN_IDS, LIST_TILE, startingTiles } from "./built-in.ts";
 import type { Home } from "./city.ts";
 import { type Design, lookOf, PANELS, PATTERNS, TITLE_FONTS } from "./design.ts";
-import { type CityFacts, fillUrl, isPrivate, readCityFacts, readFeed, readForAgent } from "./feeds.ts";
+import { type CityFacts, fillUrl, isPrivate, LIST_SOURCE, readCityFacts, readFeed, readForAgent } from "./feeds.ts";
 import { checkUrl } from "./fetcher.ts";
-import { describeSituation, SYSTEM_PROMPT } from "./prompt.ts";
+import { fromLocalTime, list } from "./list.ts";
+import { describeItems, describeSituation, SYSTEM_PROMPT } from "./prompt.ts";
 import { findPicture } from "./pictures.ts";
 import { allowSleep, findGateway, keepAwake } from "./sprite.ts";
 import { isTileId, type Run, SIZES, type TileStore } from "./tiles.ts";
@@ -46,6 +47,8 @@ export class Agent {
   #status = "";
   #reply = "";
   #run?: Run;
+  /** "In 10 minutes" counts from here, not from when the model gets to it. */
+  #askedAt = 0;
 
   constructor(store: TileStore, trials: TrialRoom) {
     this.#store = store;
@@ -75,6 +78,7 @@ export class Agent {
   /** Adds a request to the work in progress. Returns false if there is none. */
   async steer(request: string): Promise<boolean> {
     if (!this.#session) return false;
+    this.#askedAt = Date.now();
     await this.#session.steer(`The person asks: ${request}`);
     this.#run?.steps.push(`You added: “${request}”`);
     return true;
@@ -91,6 +95,7 @@ export class Agent {
     this.#status = THINKING;
     this.#reply = "";
     this.#isStopped = false;
+    this.#askedAt = Date.now();
     const run: Run = {
       at: new Date().toISOString(),
       request: task.askedByUser ? task.request : "Build the first tiles",
@@ -137,7 +142,7 @@ export class Agent {
       const { title, reason, sourceUrl } = this.#store.read(placement.id, placement.version);
       return { ...placement, title, reason, sourceUrl };
     });
-    return describeSituation(home, facts, tiles, this.#store.design, this.#store.preferences);
+    return describeSituation(home, facts, tiles, this.#store.design, this.#store.preferences, list.items);
   }
 
   async #createSession(task: Task): Promise<Session> {
@@ -220,7 +225,7 @@ export class Agent {
         if ((failures.get(tile.id) ?? 0) >= MAX_TRIES_PER_TILE) throw new Error("This tile failed too often. Move on without it");
         this.#startStep(`Building ${tile.title}`);
         try {
-          checkUrl(fillUrl(tile.sourcePage, home));
+          if (tile.sourceUrl !== LIST_SOURCE) checkUrl(fillUrl(tile.sourcePage, home));
           await readFeed(tile.sourceUrl, home, tile.refreshSeconds);
           const version = this.#store.addVersion(tile);
           const [{ problem, text }, noPhoto] = await Promise.all([
@@ -269,7 +274,7 @@ export class Agent {
         this.#startStep("Arranging the dashboard");
         const fixed = [...remove, ...restore, ...[...resize, ...pictures].map(({ id }) => id)].filter((id) => !mayChange(id));
         if (fixed.length) throw new Error(`Only the person can change ${fixed.join(", ")}. Leave them as they are`);
-        const restorable = builtInPlacements(home);
+        const restorable = [...startingTiles(home), LIST_TILE];
         const unavailable = restore.filter((id) => !restorable.some((tile) => tile.id === id));
         if (unavailable.length) throw new Error(`Not available in this city: ${unavailable.join(", ")}`);
         const missing = [...remove, ...[...resize, ...pictures].map(({ id }) => id)].filter((id) => !find(id));
@@ -285,6 +290,54 @@ export class Agent {
         else if (order && !isArranged) this.#store.reorder([...BUILT_IN_IDS, ...order]);
         if (preferences) this.#store.setPreferences(preferences);
         return reply(`Done.${await withoutPhoto(pictures.map(({ picture }) => picture).filter(Boolean))}`);
+      },
+    });
+
+    const when = {
+      inSeconds: Type.Optional(Type.Integer({ minimum: 1, description: "For a time from now, such as 600 for in 10 minutes" })),
+      at: Type.Optional(Type.String({ description: "For a clock time in this city, as yyyy-mm-dd hh:mm" })),
+    };
+    const text = Type.String({ minLength: 1, maxLength: 300, description: "Short, in the person's own words" });
+    const findDue = ({ inSeconds, at }: { inSeconds?: number; at?: string }) => {
+      if (inSeconds) return new Date(this.#askedAt + inSeconds * 1000).toISOString();
+      if (!at) return undefined;
+      const due = fromLocalTime(at, home.timezone);
+      if (Date.parse(due) < Date.now() - 60_000) throw new Error(`${at} has already passed`);
+      return due;
+    };
+    const updateList = defineTool({
+      name: "update_list",
+      label: "Update the list",
+      description: "Adds, changes, ticks off or removes the person's reminders, to-dos and notes. One with a time alerts them when it's due.",
+      executionMode: "sequential",
+      parameters: Type.Object({
+        add: Type.Optional(Type.Array(Type.Object({ text, ...when }))),
+        change: Type.Optional(
+          Type.Array(
+            Type.Object({
+              id: Type.String(), text: Type.Optional(text), ...when,
+              noTime: Type.Optional(Type.Boolean({ description: "Takes its time away" })),
+              done: Type.Optional(Type.Boolean()),
+            }),
+          ),
+        ),
+        remove: Type.Optional(Type.Array(Type.String(), { description: "Ids" })),
+      }),
+      execute: async (_id, { add = [], change = [], remove = [] }) => {
+        this.#startStep("Updating your list");
+        // Checked first, so a mistake in one doesn't leave the others half done.
+        const added = add.map((item) => ({ text: item.text, due: findDue(item) }));
+        const changed = change.map((item) => ({ ...item, due: item.noTime ? null : findDue(item) }));
+        const unknown = [...remove, ...change.map(({ id }) => id)].filter((id) => !list.items.some((item) => item.id === id));
+        if (unknown.length) throw new Error(`Not on the list: ${unknown.join(", ")}`);
+        for (const item of added) list.add(item.text, item.due);
+        for (const { id, text, due, done } of changed) {
+          list.change(id, { text, due });
+          if (done !== undefined) list.setDone(id, done);
+        }
+        for (const id of remove) list.remove(id);
+        if (added.length) this.#store.showList();
+        return reply(`Done. The list now: ${JSON.stringify(describeItems(list.items, home.timezone))}`);
       },
     });
 
@@ -321,7 +374,7 @@ export class Agent {
     const designTools = askedByUser || !this.#store.design ? [setDesign] : [];
 
     const searchGateway = await findGateway("exa");
-    return [trySource, readTile, saveTile, updateDashboard, ...designTools, ...(searchGateway ? [this.#createSearch(searchGateway)] : [])];
+    return [trySource, readTile, saveTile, updateDashboard, updateList, ...designTools, ...(searchGateway ? [this.#createSearch(searchGateway)] : [])];
   }
 
   #createSearch(gateway: string) {

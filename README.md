@@ -11,6 +11,7 @@ Built for [Fly.io Hack-mas 2026](https://fly.io/hackmas). It runs on a [Fly Spri
 - Tiles run in sealed frames with no internet access. The agent can restyle your calendar tile, but only ever sees an invented example of its data.
 - Speak your request with the mic button, in browsers with speech recognition (Chrome, Edge, Safari). Your browser turns speech into text, and some send the audio to their maker for that. The request is sent after 2 seconds of silence, unless you click the mic or type first.
 - Press "Hear your day" for a spoken summary of the weather, your calendar and the next departure, in a [Deepgram](https://deepgram.com) voice. Our own code writes it, so your calendar still never reaches the AI model. Deepgram does get the text, including event titles and times.
+- Ask it to remember things: "remind me in 10 minutes", "add milk", "note that the gate code changed". They share one list, with a countdown to the next reminder. The page alerts you when one is due, or when you next open it. Unlike your calendar, Claude sees this list, because it has to change it.
 - Photos of the city and of each tile's subject, and tiles you can read at a glance.
 - Click the city's name to add another city or go back to one. Each keeps its own tiles.
 - Each city gets its own design. Ask for another look, such as "dark, neon, retro arcade", and it's remembered for the next city too.

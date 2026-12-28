@@ -5,7 +5,7 @@ const OVERFLOW_TOLERANCE = 6;
 const BROKEN_TEXT = /\b(undefined|NaN|\[object Object\]|Invalid Date)\b/;
 
 /** Puts a tile's frame in `container`. Returns a function that loads fresh data into it. */
-export function fillFrame(container, tile, theme, { onData, onProblem, onDrawn = () => {} }) {
+export function fillFrame(container, tile, theme, { onData, onProblem, onDrawn = () => {}, onSetDone = () => {} }) {
   const { id, version, sourcePage } = tile;
   let data;
   const frame = document.createElement("iframe");
@@ -41,6 +41,7 @@ export function fillFrame(container, tile, theme, { onData, onProblem, onDrawn =
     if (message.kind === "problem") onProblem(String(message.text));
     if (message.kind === "drawn") onDrawn(message);
     if (message.kind === "photo") void sendPhoto(String(message.url));
+    if (message.kind === "set done" && tile.isList && document.activeElement === frame) onSetDone(String(message.id), Boolean(message.isDone));
     // Only the tile the person just clicked in has the focus.
     if (message.kind === "open" && document.activeElement === frame && mayOpen(message.url, tile, data)) {
       open(message.url, "_blank", "noopener,noreferrer");

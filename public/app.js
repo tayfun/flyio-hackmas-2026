@@ -1,5 +1,6 @@
 // The page: runs the tiles in sealed frames, shows what the agent is doing, and sends requests.
 
+import { connectAlerts } from "./alerts.js";
 import { fillFrame, tryTile } from "./frames.js";
 import { makeGrid } from "./grid.js";
 import { connectListen } from "./listen.js";
@@ -39,6 +40,21 @@ const grid = makeGrid(
   },
 );
 
+const changeItem = (id, action) => change("/api/item", { id, action });
+const showAlerts = connectAlerts($("alert"), async (id, action) => {
+  await call("/api/item", { id, action });
+  await refreshBoard();
+});
+let shownItems;
+
+/** Loads the list's tile again when something on it changed. */
+function refreshList() {
+  const key = JSON.stringify(board.items);
+  if (key === shownItems) return;
+  shownItems = key;
+  for (const { id, isList } of board.tiles) if (isList) void shownTiles.get(id)?.refresh();
+}
+
 /** The time in the city shown, wherever the page is opened. */
 const timeHere = (date) =>
   date.toLocaleTimeString("en-GB", { timeZone: board.home.timezone, hour: "2-digit", minute: "2-digit" });
@@ -66,6 +82,8 @@ async function refreshBoard() {
       grid.show(board.tiles, board.places);
       void revealNewTiles();
     }
+    refreshList();
+    showAlerts(board.items, (due) => timeHere(new Date(due)));
     $("listen").hidden = !board.canSpeak;
     $("undo").disabled = !board.canUndo || board.agent.busy;
     if (board.trial) void tryTile(board.trial, makeTile(board.trial), board.look.theme, call);
@@ -212,6 +230,7 @@ function makeTile({ id, title, reason, size }) {
 function connectTile(element, tile) {
   const source = element.querySelector(".source");
   source.href = tile.sourcePage;
+  source.hidden = !tile.sourceName;
   const refresh = fillFrame(element.querySelector(".body"), tile, board.look.theme, {
     onData: ({ fetchedAt, stale }) => {
       if (!tile.sourceName) return;
@@ -222,6 +241,7 @@ function connectTile(element, tile) {
     onProblem: () => {
       source.textContent = "Not working right now";
     },
+    onSetDone: (id, isDone) => void changeItem(id, isDone ? "done" : "not done"),
   });
   const timer = setInterval(() => {
     if (!element.isConnected) clearInterval(timer);

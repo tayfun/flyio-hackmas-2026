@@ -57,7 +57,8 @@ flowchart TB
     grid["grid.js, layout.js, drag.js<br/>move and resize"]
     reveal["reveal.js<br/>shows off new tiles"]
     voice["voice.js, listen.js<br/>speak and listen"]
-    app --> frames & grid & reveal & voice
+    alerts["alerts.js<br/>reminders that are due"]
+    app --> frames & grid & reveal & voice & alerts
   end
 
   subgraph back["Server: src/"]
@@ -65,6 +66,7 @@ flowchart TB
     agent["agent.ts, prompt.ts<br/>the agent and its tools"]
     trial["trial.ts<br/>asks the page to test a tile"]
     store["tiles.ts<br/>saves everything"]
+    list["list.ts<br/>reminders, to-dos, notes"]
     builtin["built-in.ts<br/>the starting tiles"]
     frame["frame.ts<br/>the sealed frame"]
     design["design.ts<br/>colours and fonts"]
@@ -79,6 +81,9 @@ flowchart TB
     summary --> feeds & spriteenv
     agent --> trial & store & design & feeds & pictures & spriteenv
     store --> builtin
+    agent --> list
+    server --> list
+    feeds --> list
     feeds --> city & fetcher
     pictures --> fetcher
   end
@@ -185,6 +190,12 @@ A source is one of two kinds:
 
 If a source stops answering, the last good data is shown and marked as old.
 
+### Reminders
+
+Reminders, to-dos and notes are one kind of item: a text, and a time if it's a reminder. The agent only saves it, with its `update_list` tool. After that no AI is involved: the server sends the list with the board, and the page sets a timer for the next one and shows the alert itself, because a sealed tile couldn't. An alert is only finished when the person answers it, so one that was missed appears when the page is next opened.
+
+The list's tile is the only kind that can change something: it can tick items off, and only when it was just clicked.
+
 ## 5. A tile's life
 
 ```mermaid
@@ -219,6 +230,7 @@ flowchart LR
 
 Positions are kept for each number of columns, so arranging tiles on a laptop doesn't spoil a wide screen.
 
+- Reminders, to-dos and notes are in `data/list.json`. It's one list for all cities, and undo leaves it alone.
 - Switching city only changes which board is current, so it's instant.
 - Removing a city clears its address and keeps its board. Adding the city again brings its tiles back.
 - Built-in tiles are version 0 and live in the code, not in `data/`.
@@ -249,4 +261,4 @@ flowchart LR
 | Another website sends requests as you | Changes must be sent as JSON, which browsers don't let other sites do without permission |
 | The agent undoes your choices | Unless you ask, its tools refuse to change pinned or built-in tiles, your preferences or an existing design |
 
-**What does leave the Sprite:** "Hear your day" sends its text to Deepgram, including the titles and times of today's events, but only when you press it. The prompt gives the model your city, a location rounded to about 1 km, nearby stop names, your preferences and the tiles' details. Weather, transport and other sources get coordinates accurate to about 10 metres or better, because they need them to answer. Address search sends what you type to Photon.
+**What does leave the Sprite:** "Hear your day" sends its text to Deepgram, including the titles and times of today's events, but only when you press it. The prompt gives the model your city, a location rounded to about 1 km, nearby stop names, your preferences, your reminders and to-dos, and the tiles' details. Weather, transport and other sources get coordinates accurate to about 10 metres or better, because they need them to answer. Address search sends what you type to Photon.

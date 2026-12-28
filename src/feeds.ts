@@ -3,8 +3,11 @@
 import { getTodaysEvents } from "./calendar.ts";
 import { type Air, getAir, getDepartures, getWeather, type Home, type Stop, type Weather } from "./city.ts";
 import { type Fetched, fetchPublic } from "./fetcher.ts";
+import { list } from "./list.ts";
 
 export type Feed = Fetched & { fetchedAt: string; stale: boolean };
+
+export const LIST_SOURCE = "home:list";
 
 /** Sources a public URL can't give, because they need the exact address, a connector or our own work. */
 const homeSources: Record<string, (home: Home) => Promise<unknown>> = {
@@ -12,6 +15,7 @@ const homeSources: Record<string, (home: Home) => Promise<unknown>> = {
   "home:weather": getWeather,
   "home:air": getAir,
   "home:departures": getDepartures,
+  [LIST_SOURCE]: async ({ timezone }) => ({ timezone, items: list.items }),
   "home:calendar": async ({ timezone }) => {
     const mcpUrl = process.env.CALENDAR_MCP_URL;
     return mcpUrl ? { timezone, events: await getTodaysEvents(mcpUrl, timezone) } : undefined;
@@ -43,7 +47,7 @@ export async function readFeed(sourceUrl: string, home: Home, refreshSeconds: nu
   const isHomeSource = Object.hasOwn(homeSources, url);
   const key = isHomeSource ? `${url} ${home.lat},${home.lon}` : url;
   const known = latest.get(key);
-  if (known && Date.now() - Date.parse(known.fetchedAt) < refreshSeconds * 1000) return known;
+  if (known && url !== LIST_SOURCE && Date.now() - Date.parse(known.fetchedAt) < refreshSeconds * 1000) return known;
   try {
     const fetched = isHomeSource
       ? { contentType: "application/json", data: await homeSources[url]!(home) }
