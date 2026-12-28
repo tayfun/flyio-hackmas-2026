@@ -99,7 +99,8 @@ export class Agent {
     const { modelRuntime, model } = await connectModel();
     const cwd = process.cwd();
     const agentDir = getAgentDir();
-    const settingsManager = SettingsManager.inMemory({ retry: { enabled: true, maxRetries: 2 } });
+    // Free models are often busy, so keep trying for about a minute.
+    const settingsManager = SettingsManager.inMemory({ retry: { enabled: true, maxRetries: 5 } });
     // Nothing from this machine's own Pi setup should change how the agent behaves.
     const resourceLoader = new DefaultResourceLoader({
       cwd, agentDir, settingsManager,
@@ -254,6 +255,9 @@ function findError(session: Session): string | undefined {
   if (last.stopReason === "aborted") return "Stopped. The tiles finished so far are kept.";
   if (last.stopReason === "error") {
     console.error("Model error:", last.errorMessage);
+    if (/\b(402|429)\b/.test(last.errorMessage ?? "")) {
+      return "The AI model is busy or its account is out of quota. Try again in a few minutes.";
+    }
     return "The AI model didn't answer. The details are in the server log.";
   }
   return undefined;
