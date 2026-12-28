@@ -4,7 +4,7 @@ Enter an address and a personal agent builds a dashboard for that city: time, we
 
 You can change anything by asking. The agent writes new tiles while you watch.
 
-**Status, 28 Dec 2026:** the app works locally for London and Delhi. It also runs on the Sprite `life-dashboard`, with a mock calendar and a free model through the OpenRouter connector. The agent hasn't built a tile there yet: the connector doesn't allow this Sprite yet. Facts are marked **[tested]**, **[docs]** (read, not tried) or **[open]**.
+**Status, 28 Dec 2026:** the app works locally for London and Delhi. It also runs on the Sprite `life-dashboard`, with a mock calendar and a free model through the OpenRouter connector. The agent hasn't built a tile there yet: the model's free pool, shared by all its users, was busy on every try. Facts are marked **[tested]**, **[docs]** (read, not tried) or **[open]**.
 
 ## 1. Hackathon constraints
 
@@ -88,7 +88,7 @@ Tested locally with Pi **1.12.0**, the version we pin.
 ### Tested
 - **A gateway works as the model address.** `modelRuntime.registerProvider("openrouter", { baseUrl: gateway + "/v1" })` keeps Pi's built-in models and sends calls to `{baseUrl}/chat/completions`.
 - **Pi refuses to start without a key**, even when the gateway doesn't need one. A placeholder fixes it: `setRuntimeApiKey("openrouter", "sprites-gateway")`.
-- **The placeholder goes out as an `Authorization` header.** Fly's docs say to send none. The Moonshot gateway accepted it; OpenRouter's is [open].
+- **The placeholder goes out as an `Authorization` header.** Fly's docs say to send none. The Moonshot and OpenRouter gateways both accept it.
 - **Pi asks for the model's full output limit**, often 100,000 tokens or more, so we cap it at 32,000.
 - **`noTools: "builtin"` plus `customTools` leaves only our tools active.** Read, write, edit and bash are gone.
 - **The repair loop comes free.** When a tool throws, Pi sends the message to the model as a failed result and carries on. "Tile test failed: …" is all we need.
@@ -235,7 +235,7 @@ Add something heavier only when one of these stops being enough.
 1. ~~Create a Fly.io account and Sprite.~~ Done: `life-dashboard`.
 2. Create a Google account for the demo with invented events.
 3. Set up the [Google Workspace connector](https://fly.io/sprites/ecosystem/) with that account, and grant the Sprite access. Only the account that created the Google client can connect, so judges can't link their own.
-4. Allow `life-dashboard` in the OpenRouter connector's access settings. The free model allows 20 requests a minute and 50 a day; buying $10 of OpenRouter credit once raises that to 1,000 a day.
+4. ~~Allow `life-dashboard` in the OpenRouter connector's access settings.~~ Done. The free model allows 20 requests a minute and 50 a day; buying $10 of OpenRouter credit once raises that to 1,000 a day.
 5. Optional: a search connector (Exa or Parallel), and a Ticketmaster key.
 
 Secrets go straight into the Fly dashboard, never into this repo or a chat.
