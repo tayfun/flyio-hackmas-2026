@@ -10,7 +10,7 @@ const MAX_TITLE = 80;
 export type DayFacts = CityFacts & { events?: CalendarEvent[] | "unreachable" };
 
 /** Only covers the built-in tiles in `shown`, so what a person removed isn't read out either. */
-export async function summariseDay(home: Home, shown: readonly string[]): Promise<string> {
+export async function summariseDay(home: Home, shown: readonly string[]): Promise<string[]> {
   const [{ weather, air, stops }, events] = await Promise.all([
     readCityFacts(home),
     readFeed("home:calendar", home, 60).then(({ data }) => (data as { events: CalendarEvent[] } | undefined)?.events, () => "unreachable" as const),
@@ -25,10 +25,10 @@ export async function summariseDay(home: Home, shown: readonly string[]): Promis
   return describeDay(home, facts, new Date());
 }
 
-export function describeDay({ city, timezone }: Home, { weather, air, stops, events }: DayFacts, now: Date): string {
+export function describeDay({ city, timezone }: Home, { weather, air, stops, events }: DayFacts, now: Date): string[] {
   const hour = Number(now.toLocaleString("en-GB", { timeZone: timezone, hour: "2-digit", hourCycle: "h23" }));
   const date = now.toLocaleDateString("en-GB", { timeZone: timezone, weekday: "long", day: "numeric", month: "long" });
-  const sentences = [`Good ${hour < 12 ? "morning" : hour < 18 ? "afternoon" : "evening"}.`, `It's ${date} in ${city}.`];
+  const sentences = [`Good ${hour < 12 ? "morning" : hour < 18 ? "afternoon" : "evening"}. It's ${date} in ${city}.`];
 
   if (weather) {
     const { summary, temperature, feelsLike, high, low, rainChance } = weather;
@@ -46,7 +46,7 @@ export function describeDay({ city, timezone }: Home, { weather, air, stops, eve
     // Stop letters, such as "(H)", are for finding the stop on the street.
     sentences.push(`The next departure from ${stop.name.replace(/ \(\w+\)$/, "")} is the ${line} to ${destination}, ${when}.`);
   }
-  return sentences.join(" ");
+  return sentences;
 }
 
 function describeEvents(events: CalendarEvent[] | "unreachable", timezone: string, now: Date): string[] {

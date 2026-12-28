@@ -11,8 +11,12 @@ export async function canSpeak(): Promise<boolean> {
   return Boolean(await gateway);
 }
 
-/** Returns an MP3. */
-export async function speak(text: string): Promise<Buffer> {
+/** Returns an MP3. Sentences are made at the same time, because a long text takes several times longer. */
+export async function speak(sentences: string[]): Promise<Buffer> {
+  return Buffer.concat(await Promise.all(sentences.map(speakSentence)));
+}
+
+async function speakSentence(text: string): Promise<Buffer> {
   const response = await fetch(`${await gateway}/v1/speak?model=${VOICE}`, {
     method: "POST",
     headers: { "content-type": "application/json" },

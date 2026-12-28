@@ -17,7 +17,7 @@ test("covers the weather, what's left in the calendar and the next departure", (
       event("Review", "2026-12-28T13:30:00Z", "2026-12-28T14:30:00Z"),
       event("Dentist", "2026-12-28T16:00:00Z", "2026-12-28T16:30:00Z"),
     ],
-  }, now);
+  }, now).join(" ");
   assert.equal(text.replace(/\s/g, " "), "Good afternoon. It's Monday 28 December in London. Overcast, minus 3 degrees, and it feels like minus 6. " +
     "Today's high is 1 and the low is minus 4. There's a 60 percent chance of rain, so take an umbrella. Air quality is good. " +
     "All day: Mum's birthday. You have 2 events left today. Review, until 2:30 PM. Dentist at 4 PM. " +
@@ -25,7 +25,7 @@ test("covers the weather, what's left in the calendar and the next departure", (
 });
 
 test("leaves out what's missing, but says so when the calendar can't be reached", () => {
-  assert.equal(describeDay(home, {}, now), "Good afternoon. It's Monday 28 December in London.");
-  assert.match(describeDay(home, { events: [] }, now), /nothing left in your calendar/);
-  assert.match(describeDay(home, { events: "unreachable" }, now), /couldn't reach your calendar/);
+  assert.equal(describeDay(home, {}, now).join(" "), "Good afternoon. It's Monday 28 December in London.");
+  assert.match(describeDay(home, { events: [] }, now).join(" "), /nothing left in your calendar/);
+  assert.match(describeDay(home, { events: "unreachable" }, now).join(" "), /couldn't reach your calendar/);
 });
