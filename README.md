@@ -6,10 +6,10 @@ Built for [Fly.io Hack-mas 2026](https://fly.io/hackmas). It runs on a [Fly Spri
 
 ## How it works
 
-- The agent is [Pi](https://github.com/earendil-works/pi) with four tools of our own and no shell. It finds a public data source, writes a small HTML tile, and saves it.
+- The agent is [Pi](https://github.com/earendil-works/pi) with only our own tools and no shell. It finds a public data source, writes a small HTML tile, and saves it.
 - Every new tile is drawn out of sight in your open page first. If it breaks, overflows or shows bad values, the agent gets the reason and tries again.
-- Tiles run in sealed frames with no internet access. They never see your calendar, and neither does the agent.
-- Your choices win: pin, resize, remove, undo, or just ask.
+- Tiles run in sealed frames with no internet access. The agent can restyle your calendar tile, but only ever sees an invented example of its data.
+- Every tile can be pinned, resized, removed or changed by asking, including the clock and the other built-in ones. Your choices win, and undo brings things back.
 
 [PLAN.md](PLAN.md) has the design and the reasons behind it.
 

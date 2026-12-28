@@ -36,16 +36,18 @@ The deadline is "before midnight PST on Friday, January 1", which can be read tw
 Browser                        Sprite (Node server)                 Outside
 ┌───────────────────┐   HTTP   ┌──────────────────────────┐
 │ Page              │◄────────►│ Core: layout, prefs,     │──► weather, air, transport
-│  core tiles       │          │ versions, data fetcher   │──► Google Calendar (connector)
+│                   │          │ versions, data fetcher   │──► Google Calendar (connector)
 │  ┌─────────────┐  │  frame   │                          │
-│  │ agent tile  │◄─┼──────────│ Tile store               │
+│  │ every tile  │◄─┼──────────│ Tile store               │
 │  │ (sealed)    │  │  errors  │        ▲                 │
-│  └─────────────┘──┼─────────►│ Pi session, 4 own tools  │──► Anthropic (connector)
+│  └─────────────┘──┼─────────►│ Pi session, own tools    │──► Anthropic (connector)
 └───────────────────┘          └──────────────────────────┘──► web search (connector)
 ```
 
-### Core tiles (our code, shown within seconds)
+### Built-in tiles (our code, shown within seconds)
 Time, weather, air quality, calendar and nearest departures. They work even if the agent fails.
+
+They are ordinary tiles, saved as version 0 in `src/built-in/`, so removing, resizing, undoing and asking work on them too. Their data comes from `home:` sources such as `home:departures`, which any tile may use. The agent sees an invented example instead of the real calendar. It leaves built-in tiles alone unless the person asks.
 
 ### Agent tiles (written by Pi, arriving one by one)
 1. **Scout.** Read the city's live numbers, then search for data sources and local events.
@@ -114,17 +116,18 @@ await modelRuntime.setRuntimeApiKey("anthropic", "sprites-gateway"); // placehol
 const { session } = await createAgentSession({
   modelRuntime, model, resourceLoader, settingsManager, sessionManager,
   noTools: "builtin",
-  customTools: [trySource, saveTile, updateDashboard, searchWeb],
+  customTools: [trySource, readTile, saveTile, updateDashboard, searchWeb],
 });
 ```
 
-### Pi's four tools
+### Pi's tools
 | Tool | Does |
 |---|---|
 | `search_web` | Searches through a connector. Only offered when Exa is connected |
 | `try_source` | Fetches a candidate URL through the safe fetcher and returns a sample |
+| `read_tile` | Returns a tile's HTML, so part of it can be changed |
 | `save_tile` | Stores a version, tests it, throws if it fails |
-| `update_dashboard` | Orders, resizes or removes tiles, and saves preferences the user stated |
+| `update_dashboard` | Orders, resizes, removes or restores tiles, and saves preferences the user stated |
 
 The city's live numbers go straight into the prompt, so they need no tool.
 
@@ -189,7 +192,7 @@ Each step ends in something that works. If time runs out, stop after any step fr
 
 ### Tests that matter
 - The fetcher refuses private addresses, the gateway and redirects to them.
-- A tile can't reach the internet, the page or the calendar.
+- A tile can't reach the internet or the page. The agent never receives the real calendar.
 - A tile with bad data, a script error or an endless loop doesn't break the page.
 - Preferences survive an agent rebuild.
 
@@ -201,10 +204,11 @@ src/
   server.ts      routes, and starting a build
   agent.ts       Pi session and its tools
   prompt.ts      what the agent is told
+  built-in.ts    the tiles every dashboard starts with; their HTML is in built-in/
   tiles.ts       tiles, versions, layout, preferences, undo
   trial.ts       waits for the page to test a new tile
   frame.ts       wraps a tile in its sealed frame
-  feeds.ts       caches tile data, keeps the last good copy
+  feeds.ts       data for tiles: public URLs and home: sources, cached
   fetcher.ts     the only code that fetches agent-chosen URLs
   city.ts        address search, weather, air and nearby departures
   calendar.ts    today's events through the connector
