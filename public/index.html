@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en" data-theme="night">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Life Dashboard</title>
+    <link rel="icon" href="data:,">
+    <link rel="stylesheet" href="theme.css">
+    <link rel="stylesheet" href="style.css">
+    <script type="module" src="app.js"></script>
+  </head>
+  <body>
+    <main id="setup" hidden>
+      <h1>Where do you live?</h1>
+      <p>Your dashboard is built around this address.</p>
+      <form id="find">
+        <label for="address" class="sr-only">Address</label>
+        <input id="address" name="q" autocomplete="street-address" placeholder="Street and city" required>
+        <button>Find</button>
+      </form>
+      <p id="find-message" role="status"></p>
+      <ul id="matches"></ul>
+      <p class="fine">Address search by Photon, using OpenStreetMap data.</p>
+    </main>
+
+    <div id="dashboard" hidden>
+      <header>
+        <div>
+          <h1 id="clock"></h1>
+          <p><span id="date"></span> in <strong id="city"></strong></p>
+          <button id="move" class="link">Change address</button>
+        </div>
+        <div id="weather"></div>
+      </header>
+
+      <form id="ask">
+        <label for="request" class="sr-only">Ask for a change</label>
+        <input id="request" autocomplete="off" maxlength="1000" placeholder="Ask for a change, like “add gigs this weekend”">
+        <button>Ask</button>
+        <button type="button" id="undo" class="quiet">Undo</button>
+      </form>
+      <div id="agent" role="status" hidden>
+        <span id="agent-text"></span>
+        <button id="stop" class="quiet" hidden>Stop</button>
+        <button id="build" class="quiet" hidden>Build tiles</button>
+      </div>
+
+      <main id="tiles">
+        <section class="tile tall" id="departures"><h2>Next departures</h2><div class="body"></div><footer></footer></section>
+        <section class="tile tall" id="calendar"><h2>Today</h2><div class="body"></div><footer></footer></section>
+        <section class="tile small" id="air"><h2>Air quality</h2><div class="body"></div><footer></footer></section>
+      </main>
+      <p class="fine">Weather and air quality by Open-Meteo.com (CC BY 4.0). London transport: powered by TfL Open Data.</p>
+    </div>
+
+    <div id="trial" aria-hidden="true" inert></div>
+
+    <template id="agent-tile">
+      <section class="tile">
+        <h2></h2>
+        <p class="reason"></p>
+        <div class="body"></div>
+        <footer>
+          <span class="source"></span>
+          <span class="actions">
+            <button data-action="pin" class="link">Pin</button>
+            <button data-action="resize" class="link">Resize</button>
+            <button data-action="remove" class="link">Remove</button>
+          </span>
+        </footer>
+      </section>
+    </template>
+  </body>
+</html>

@@ -1,12 +1,13 @@
 // What we know about any address without the agent: weather, air, and nearby departures.
 
-export type Home = {
+export type Place = {
   label: string;
   city: string;
   country: string;
   lat: number;
   lon: number;
 };
+export type Home = Place & { timezone: string };
 
 export type Weather = {
   timezone: string;
@@ -28,6 +29,7 @@ export type Stop = { name: string; metres: number; mode: string; departures: Dep
 
 const USER_AGENT = "life-dashboard/0.1";
 const NEARBY_METRES = 500;
+const MAX_STOPS = 3;
 
 async function getJson(url: string): Promise<any> {
   const response = await fetch(url, {
@@ -39,21 +41,21 @@ async function getJson(url: string): Promise<any> {
 }
 
 /** Possible matches for what the user typed, best first. They choose, because the first is often wrong. */
-export async function findAddresses(query: string): Promise<Home[]> {
+export async function findAddresses(query: string): Promise<Place[]> {
   const params = new URLSearchParams({ q: query, limit: "5", lang: "en" });
   const { features } = await getJson(`https://photon.komoot.io/api/?${params}`);
-  const homes: Home[] = features.map(({ properties: place, geometry }: any) => {
-    const isTown = place.type === "city";
-    const city = isTown ? place.name : (place.city ?? place.county ?? place.name);
-    const street = [place.housenumber, place.street].filter(Boolean).join(" ");
-    const parts = [place.name, street, place.postcode, city, place.country].filter(Boolean);
+  const places: Place[] = features.map(({ properties, geometry }: any) => {
+    const isTown = properties.type === "city";
+    const city = isTown ? properties.name : (properties.city ?? properties.county ?? properties.name);
+    const street = [properties.housenumber, properties.street].filter(Boolean).join(" ");
+    const parts = [properties.name, street, properties.postcode, city, properties.country].filter(Boolean);
     const [lon, lat] = geometry.coordinates;
-    return { label: [...new Set(parts)].join(", "), city, country: place.country ?? "", lat, lon };
+    return { label: [...new Set(parts)].join(", "), city, country: properties.country ?? "", lat, lon };
   });
-  return homes.filter((home, index) => homes.findIndex(({ label }) => label === home.label) === index);
+  return places.filter((place, index) => places.findIndex(({ label }) => label === place.label) === index);
 }
 
-export async function getWeather({ lat, lon }: Home): Promise<Weather> {
+export async function getWeather({ lat, lon }: Place): Promise<Weather> {
   const { timezone, current, daily } = await getJson(
     `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&timezone=auto&forecast_days=1` +
       "&current=temperature_2m,apparent_temperature,weather_code,is_day,wind_speed_10m,snow_depth" +
@@ -142,5 +144,5 @@ async function getLondonDepartures({ lat, lon }: Home): Promise<Stop[]> {
       };
     }),
   );
-  return stops.filter((stop) => stop.departures.length > 0);
+  return stops.filter((stop) => stop.departures.length > 0).slice(0, MAX_STOPS);
 }

@@ -1,7 +1,7 @@
 // Saves the user's home, preferences and tiles as plain files.
 //
 // A tile version never changes once written. The board is a list of which version to show, so
-// undo only has to bring back an earlier list.
+// undo only has to bring back an earlier list (and the preferences that went with it).
 
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -24,7 +24,8 @@ export type Tile = {
 
 export type Placement = { id: string; version: number; size: Size; pinned: boolean };
 
-type Board = { tiles: Placement[]; history: Placement[][] };
+type Checkpoint = { tiles: Placement[]; preferences: string[] };
+type Board = { tiles: Placement[]; history: Checkpoint[] };
 type State = { home?: Home; preferences: string[]; boards: Record<string, Board> };
 
 const HISTORY_LIMIT = 20;
@@ -84,22 +85,28 @@ export class TileStore {
 
   /** Marks a point that undo returns to. */
   checkpoint(): void {
-    const { tiles, history } = this.#board;
-    history.push(structuredClone(tiles));
+    const { history } = this.#board;
+    history.push(this.#current());
     if (history.length > HISTORY_LIMIT) history.shift();
     this.#save();
   }
 
   /** Forgets the last checkpoint if nothing changed after it. */
   dropUnusedCheckpoint(): void {
-    const { tiles, history } = this.#board;
-    if (JSON.stringify(history.at(-1)) === JSON.stringify(tiles)) history.pop();
+    const { history } = this.#board;
+    if (JSON.stringify(history.at(-1)) === JSON.stringify(this.#current())) history.pop();
     this.#save();
   }
 
   undo(): void {
-    this.#board.tiles = this.#board.history.pop() ?? this.#board.tiles;
+    const { tiles, preferences } = this.#board.history.pop() ?? this.#current();
+    this.#board.tiles = tiles;
+    this.#state.preferences = preferences;
     this.#save();
+  }
+
+  #current(): Checkpoint {
+    return structuredClone({ tiles: this.#board.tiles, preferences: this.#state.preferences });
   }
 
   /** Shows a version, in the tile's current place if it has one. */

@@ -5,8 +5,8 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { type Tile, TileStore } from "../src/tiles.ts";
 
-const london = { label: "London", city: "London", country: "United Kingdom", lat: 51.5, lon: -0.1 };
-const delhi = { label: "Delhi", city: "New Delhi", country: "India", lat: 28.6, lon: 77.2 };
+const london = { label: "London", city: "London", country: "United Kingdom", lat: 51.5, lon: -0.1, timezone: "Europe/London" };
+const delhi = { label: "Delhi", city: "New Delhi", country: "India", lat: 28.6, lon: 77.2, timezone: "Asia/Kolkata" };
 const tile = (id: string, html = "<p>1</p>"): Tile => ({
   id, html, title: id, reason: "", freshness: "live", sourceUrl: "https://example.com", sourceName: "", refreshSeconds: 60,
 });
@@ -25,8 +25,10 @@ test("undo brings back a removed tile, an old version and an old size", () => {
   store.show("bus", store.addVersion(tile("bus", "<p>2</p>")), "wide");
   store.checkpoint();
   store.remove("bus");
+  store.setPreferences(["No buses"]);
 
   store.undo();
+  assert.deepEqual(store.preferences, []);
   assert.deepEqual(store.placements, [{ id: "bus", version: 2, size: "wide", pinned: false }]);
   store.undo();
   assert.deepEqual(store.placements, [{ id: "bus", version: 1, size: "small", pinned: false }]);

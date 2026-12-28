@@ -1,0 +1,26 @@
+/* Colours follow the sun in the city shown. Shared by the page and the agent's tiles. */
+:root {
+  --ground: #dfe8ec;
+  --panel: #fbfcfc;
+  --ink: #14242c;
+  --muted: #566a74;
+  --line: #d3dde2;
+  --accent: #0b57c2;
+  --on-accent: #ffffff;
+  --good: #0aac23;
+  --warning: #fbb315;
+  --serious: #f18a59;
+  --critical: #dc3c3d;
+  --font: "Avenir Next", "Segoe UI Variable Text", "Segoe UI", Ubuntu, Cantarell, system-ui, sans-serif;
+  color-scheme: light;
+}
+[data-theme="night"] {
+  --ground: #0c1519;
+  --panel: #142127;
+  --ink: #eaf1f3;
+  --muted: #96aab3;
+  --line: #263740;
+  --accent: #ffc94d;
+  --on-accent: #1d1603;
+  color-scheme: dark;
+}

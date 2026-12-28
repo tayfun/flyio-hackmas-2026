@@ -1,0 +1,10 @@
+/* Starting style inside each agent tile. */
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  color: var(--ink);
+  background: transparent;
+  font: 15px/1.35 var(--font);
+  font-variant-numeric: tabular-nums;
+}
+button { font: inherit; }
