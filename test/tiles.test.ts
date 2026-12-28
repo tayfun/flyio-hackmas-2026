@@ -114,3 +114,14 @@ test("tile ids can't leave the data folder", () => {
   assert.throws(() => store.read("../../etc", 1));
   assert.throws(() => store.addVersion(tile("../x")));
 });
+
+test("what the agent did is kept for each city, and undo leaves it alone", () => {
+  const { folder, store } = newStore();
+  store.checkpoint();
+  for (let i = 1; i <= 51; i++) store.addRun({ at: "2026-12-28T12:00:00Z", request: `Request ${i}`, steps: [], reply: "Done" });
+  store.undo();
+  assert.equal(store.runs.length, 50);
+  assert.equal(new TileStore(folder).runs.at(-1)?.request, "Request 51");
+  store.setHome(delhi);
+  assert.deepEqual(store.runs, []);
+});

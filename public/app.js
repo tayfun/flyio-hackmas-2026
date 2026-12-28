@@ -2,6 +2,7 @@
 
 import { fillFrame, tryTile } from "./frames.js";
 import { makeGrid } from "./grid.js";
+import { reveal } from "./reveal.js";
 
 const BUSY_POLL_MS = 500;
 const IDLE_POLL_MS = 60_000;
@@ -12,6 +13,9 @@ let board;
 let boardTimer;
 let refreshes = 0;
 let isChangingHome = false;
+let isRevealing = false;
+let isStatusClosed = false; // until the agent is done
+let known = {}; // the home and tiles shown last, to notice new tiles
 
 async function call(path, body) {
   const response = await fetch(path, body && {
@@ -51,10 +55,12 @@ async function refreshBoard() {
     $("city").textContent = board.home.city;
     showPicture($("hero"), board.picture, "city");
     showAgent(board.agent);
-    if (!grid.isBusy) {
+    if ($("history").open) void showHistory();
+    if (!grid.isBusy && !isRevealing) {
       applyLook(board.look);
       showTiles(board.tiles);
       grid.show(board.tiles, board.places);
+      void revealNewTiles();
     }
     $("undo").disabled = !board.canUndo || board.agent.busy;
     if (board.trial) void tryTile(board.trial, makeTile(board.trial), board.look.theme, call);
@@ -72,9 +78,23 @@ function showScreen() {
   $("close-setup").hidden = !board.home;
 }
 
+/** Tiles added while someone is watching. Not the ones that were there when the page opened or the city changed. */
+async function revealNewTiles() {
+  const ids = board.tiles.map(({ id }) => id);
+  const added = known.home === board.home.label ? ids.filter((id) => !known.ids.includes(id)) : [];
+  known = { home: board.home.label, ids };
+  if (!added.length || $("dashboard").hidden) return;
+  isRevealing = true;
+  await reveal(added.map((id) => shownTiles.get(id).element));
+  isRevealing = false;
+  void refreshBoard(); // what changed in the meantime
+}
+
 function showAgent({ busy, status, reply }) {
   const canBuild = !busy && board.needsBuild;
-  $("agent").hidden = !busy && !reply && !canBuild;
+  if (!busy) isStatusClosed = false;
+  $("agent").hidden = busy ? isStatusClosed : !reply && !canBuild;
+  $("close-status").hidden = !busy && !reply;
   $("agent").classList.toggle("busy", busy);
   $("agent-text").textContent = busy ? `${status}…` : reply;
   $("stop").hidden = !busy;
@@ -84,7 +104,27 @@ function showAgent({ busy, status, reply }) {
 function showMessage(text) {
   $("agent").hidden = false;
   $("agent").classList.remove("busy");
+  $("close-status").hidden = false;
   $("agent-text").textContent = text;
+}
+
+/** What was asked, what the agent did for it and what it answered, newest first. */
+async function showHistory() {
+  const runs = await call("/api/runs");
+  const line = (className, text) => {
+    const element = document.createElement("p");
+    element.className = className;
+    element.textContent = text;
+    return element;
+  };
+  $("runs").replaceChildren(...runs.reverse().map(({ at, request, steps, reply }) => {
+    const item = document.createElement("li");
+    const date = new Date(at);
+    const day = date.toLocaleDateString("en-GB", { timeZone: board.home.timezone, weekday: "short", day: "numeric", month: "short" });
+    item.append(line("when", `${day}, ${timeHere(date)}`), line("request", request), line("steps", steps.join(" · ")), line("reply", reply || "Working on it…"));
+    return item;
+  }));
+  $("no-runs").hidden = runs.length > 0;
 }
 
 function showTiles(tiles) {
@@ -228,6 +268,22 @@ $("ask").addEventListener("submit", async (event) => {
 });
 $("undo").addEventListener("click", () => change("/api/undo"));
 $("stop").addEventListener("click", () => change("/api/stop"));
+$("close-status").addEventListener("click", () => {
+  if (!board.agent.busy) return change("/api/dismiss");
+  isStatusClosed = true;
+  showAgent(board.agent);
+});
+for (const id of ["agent-text", "open-history"]) {
+  $(id).addEventListener("click", async () => {
+    isStatusClosed = false; // the way back to Stop
+    showAgent(board.agent);
+    $("history").showModal();
+    await showHistory().catch((error) => showMessage(error.message));
+  });
+}
+$("history").addEventListener("click", ({ target }) => {
+  if (target === $("history")) $("history").close(); // outside the box
+});
 $("build").addEventListener("click", () => change("/api/build"));
 $("move").addEventListener("click", () => {
   isChangingHome = true;

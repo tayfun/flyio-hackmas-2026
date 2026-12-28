@@ -19,7 +19,7 @@ import { checkUrl } from "./fetcher.ts";
 import { describeSituation, SYSTEM_PROMPT } from "./prompt.ts";
 import { findPicture } from "./pictures.ts";
 import { allowSleep, findGateway, keepAwake } from "./sprite.ts";
-import { isTileId, SIZES, type TileStore } from "./tiles.ts";
+import { isTileId, type Run, SIZES, type TileStore } from "./tiles.ts";
 import type { TrialRoom } from "./trial.ts";
 
 const DEFAULT_MODEL = "anthropic/claude-opus-5-6";
@@ -43,6 +43,7 @@ export class Agent {
   #session?: Session;
   #status = "";
   #reply = "";
+  #run?: Run;
 
   constructor(store: TileStore, trials: TrialRoom) {
     this.#store = store;
@@ -54,10 +55,26 @@ export class Agent {
     return { busy: this.#status !== "", status: this.#status, reply: this.#reply };
   }
 
+  /** Hides the last answer. It stays in the history. */
+  dismiss(): void {
+    this.#reply = "";
+  }
+
+  /** Everything it did in this city, with what it's doing now at the end. */
+  get runs(): Run[] {
+    return [...this.#store.runs, ...(this.#run ? [this.#run] : [])];
+  }
+
+  #startStep(step: string): void {
+    this.#status = step;
+    if (this.#run && this.#run.steps.at(-1) !== step) this.#run.steps.push(step);
+  }
+
   /** Adds a request to the work in progress. Returns false if there is none. */
   async steer(request: string): Promise<boolean> {
     if (!this.#session) return false;
     await this.#session.steer(`The person asks: ${request}`);
+    this.#run?.steps.push(`You added: “${request}”`);
     return true;
   }
 
@@ -70,6 +87,13 @@ export class Agent {
     if (this.#status) throw new Error("The agent is already working");
     this.#status = THINKING;
     this.#reply = "";
+    const run: Run = {
+      at: new Date().toISOString(),
+      request: task.askedByUser ? task.request : "Build the first tiles",
+      steps: [],
+      reply: "",
+    };
+    this.#run = run;
     this.#store.checkpoint();
     let timer: NodeJS.Timeout | undefined;
     try {
@@ -93,6 +117,8 @@ export class Agent {
       this.#session?.dispose();
       this.#session = undefined;
       this.#store.dropUnusedCheckpoint();
+      this.#store.addRun({ ...run, reply: this.#reply });
+      this.#run = undefined;
       this.#status = "";
       await allowSleep();
     }
@@ -144,7 +170,7 @@ export class Agent {
         find: Type.Optional(Type.String({ description: "For long text: show the part around this phrase" })),
       }),
       execute: async (_id, { url, find }) => {
-        this.#status = `Checking ${hostOf(url)}`;
+        this.#startStep(`Checking ${hostOf(url)}`);
         const { contentType, data } = await readForAgent(url, home);
         return reply(`Content type: ${contentType}\n${sample(data, find)}`);
       },
@@ -184,7 +210,7 @@ export class Agent {
         if (!isTileId(tile.id)) throw new Error("Use only lowercase letters, digits and dashes in the id");
         if (!mayChange(tile.id)) throw new Error("Only the person can change this tile. Leave it as it is");
         if ((failures.get(tile.id) ?? 0) >= MAX_TRIES_PER_TILE) throw new Error("This tile failed too often. Move on without it");
-        this.#status = `Building ${tile.title}`;
+        this.#startStep(`Building ${tile.title}`);
         try {
           checkUrl(fillUrl(tile.sourcePage, home));
           await readFeed(tile.sourceUrl, home, tile.refreshSeconds);
@@ -232,7 +258,7 @@ export class Agent {
         ),
       }),
       execute: async (_id, { order, remove = [], restore = [], resize = [], pictures = [], preferences }) => {
-        this.#status = "Arranging the dashboard";
+        this.#startStep("Arranging the dashboard");
         const fixed = [...remove, ...restore, ...[...resize, ...pictures].map(({ id }) => id)].filter((id) => !mayChange(id));
         if (fixed.length) throw new Error(`Only the person can change ${fixed.join(", ")}. Leave them as they are`);
         const restorable = builtInPlacements(home);
@@ -277,7 +303,7 @@ export class Agent {
         picture: Type.String({ maxLength: 100, description: `${PICTURE}. Shown large at the top: a skyline, landmark or street of this city` }),
       }),
       execute: async (_id, design) => {
-        this.#status = `Designing ${design.name}`;
+        this.#startStep(`Designing ${design.name}`);
         for (const theme of ["day", "night"] as const) lookOf(design, theme); // throws if it can't be drawn
         this.#store.setDesign(design);
         return reply(`The dashboard has the new design.${await withoutPhoto([design.picture])}`);
@@ -297,7 +323,7 @@ export class Agent {
       description: "Finds pages, for example a city's open data or this week's events.",
       parameters: Type.Object({ query: Type.String() }),
       execute: async (_id, { query }) => {
-        this.#status = `Searching for ${query}`;
+        this.#startStep(`Searching for ${query}`);
         const response = await fetch(`${gateway}/search`, {
           method: "POST",
           headers: { "content-type": "application/json" },

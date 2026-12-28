@@ -45,11 +45,14 @@ type Arrangement = {
   places?: Record<number, Places>;
   design?: Design;
 };
+/** One time the agent worked: what it was asked, what it did and what it answered. */
+export type Run = { at: string; request: string; steps: string[]; reply: string };
 type Checkpoint = Arrangement & { preferences: string[] };
-type Board = Arrangement & { history: Checkpoint[] };
+type Board = Arrangement & { history: Checkpoint[]; runs?: Run[] };
 type State = { home?: Home; preferences: string[]; boards: Record<string, Board> };
 
 const HISTORY_LIMIT = 20;
+const RUN_LIMIT = 50;
 
 export class TileStore {
   readonly #folder: string;
@@ -87,6 +90,16 @@ export class TileStore {
 
   setDesign(design: Design): void {
     this.#board.design = design;
+    this.#save();
+  }
+
+  /** What the agent did in this city, oldest first. Undo leaves it alone. */
+  get runs(): readonly Run[] {
+    return this.#board.runs ?? [];
+  }
+
+  addRun(run: Run): void {
+    this.#board.runs = [...this.runs, run].slice(-RUN_LIMIT);
     this.#save();
   }
 

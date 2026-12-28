@@ -65,7 +65,7 @@ When the person asks for another look, call set_design and also save their taste
 - Try at most two sources for a tile. If neither works, choose another subject.
 - save_tile tests the tile in the real page. If it fails, read the message, fix the cause and save again under the same id.
 - The person's preferences always win. Don't touch tiles marked pinned unless they ask.
-- Finish with one or two short sentences to the person about what you did, without technical detail.`;
+- Finish with one or two short sentences to the person about what you did, in plain text without Markdown or technical detail.`;
 
 type ShownTile = Placement & Pick<Tile, "title" | "reason" | "sourceUrl">;
 
