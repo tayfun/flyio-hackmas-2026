@@ -3,6 +3,7 @@
 import { fillFrame, tryTile } from "./frames.js";
 import { makeGrid } from "./grid.js";
 import { reveal } from "./reveal.js";
+import { connectVoice } from "./voice.js";
 
 const BUSY_POLL_MS = 500;
 const IDLE_POLL_MS = 60_000;
@@ -301,6 +302,7 @@ $("ask").addEventListener("submit", async (event) => {
   $("request").value = "";
   await change("/api/ask", { text });
 });
+connectVoice($("speak"), $("request"), showMessage);
 $("undo").addEventListener("click", () => change("/api/undo"));
 $("stop").addEventListener("click", () => change("/api/stop"));
 $("close-status").addEventListener("click", () => {

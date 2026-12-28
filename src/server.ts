@@ -20,7 +20,7 @@ const HOST = process.env.HOST ?? "127.0.0.1";
 const MAX_BODY_BYTES = 20_000;
 const PAGE_CSP = "default-src 'self'; img-src 'self' data:; frame-src 'self'; frame-ancestors 'self'; base-uri 'none'; form-action 'self'";
 const FILE_TYPES: Record<string, string> = { ".html": "text/html", ".css": "text/css", ".js": "text/javascript" };
-const PAGE_FILES = ["index.html", "app.js", "drag.js", "frames.js", "grid.js", "layout.js", "reveal.js", "style.css"];
+const PAGE_FILES = ["index.html", "app.js", "drag.js", "frames.js", "grid.js", "layout.js", "reveal.js", "style.css", "voice.js"];
 
 const store = new TileStore(process.env.DATA_DIR ?? "data");
 const trials = new TrialRoom();

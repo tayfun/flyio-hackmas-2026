@@ -117,10 +117,16 @@ header { display: flex; align-items: baseline; gap: 14px; margin-bottom: 14px; }
 .photo .credit { display: block; }
 #hero { padding: clamp(80px, 17vh, 190px) 20px 18px; border-radius: var(--radius); }
 
+.field { position: relative; flex: 1; min-width: 0; display: flex; }
+.field:has(#speak:not([hidden])) input { padding-right: 50px; }
+#speak { position: absolute; inset: 0 2px 0 auto; width: 44px; padding: 0; display: grid; place-items: center; color: var(--muted); background: none; }
+#speak:hover { color: var(--ink); }
+#speak[aria-pressed="true"] { color: var(--critical); animation: pulse 0.8s infinite alternate; }
+
 @media (max-width: 520px) { /* the text box gets a row of its own */
   #ask { flex-wrap: wrap; }
-  #request { flex-basis: 100%; }
-  #ask button { flex: 1; }
+  .field { flex-basis: 100%; }
+  #ask > button { flex: 1; }
 }
 
 /* Agent */

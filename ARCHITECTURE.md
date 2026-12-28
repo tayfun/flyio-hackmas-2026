@@ -56,7 +56,8 @@ flowchart TB
     frames["frames.js<br/>runs and tests tiles"]
     grid["grid.js, layout.js, drag.js<br/>move and resize"]
     reveal["reveal.js<br/>shows off new tiles"]
-    app --> frames & grid & reveal
+    voice["voice.js<br/>speech to text"]
+    app --> frames & grid & reveal & voice
   end
 
   subgraph back["Server: src/"]
