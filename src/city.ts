@@ -134,6 +134,8 @@ async function getLondonDepartures({ lat, lon }: Home): Promise<Stop[]> {
         metres: Math.round(point.distance),
         mode: point.modes[0] ?? "bus",
         departures: arrivals
+          // Leave out services that end here.
+          .filter((arrival: any) => !arrival.destinationName || !point.commonName.startsWith(arrival.destinationName))
           .sort((a: any, b: any) => a.timeToStation - b.timeToStation)
           .slice(0, 3)
           .map((arrival: any) => ({

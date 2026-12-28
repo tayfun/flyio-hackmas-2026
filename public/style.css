@@ -120,6 +120,13 @@ header strong { color: var(--ink); }
 .tile.arriving { animation: arrive 0.5s ease-out; }
 @keyframes arrive { from { opacity: 0; transform: translateY(14px); } }
 @media (min-width: 700px) { .tile.wide { grid-column: span 2; } }
+@media (max-width: 699px) {
+  #weather { text-align: left; }
+  #tiles { grid-auto-rows: auto; }
+  .tile, .tile.tall { grid-row: auto; }
+  .tile:has(iframe) { height: 262px; }
+  .tile.tall:has(iframe) { height: 538px; }
+}
 @media (hover: none) { .tile .actions { opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
 
