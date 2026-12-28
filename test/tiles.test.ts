@@ -1,0 +1,71 @@
+import assert from "node:assert/strict";
+import { mkdtempSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { test } from "node:test";
+import { type Tile, TileStore } from "../src/tiles.ts";
+
+const london = { label: "London", city: "London", country: "United Kingdom", lat: 51.5, lon: -0.1 };
+const delhi = { label: "Delhi", city: "New Delhi", country: "India", lat: 28.6, lon: 77.2 };
+const tile = (id: string, html = "<p>1</p>"): Tile => ({
+  id, html, title: id, reason: "", freshness: "live", sourceUrl: "https://example.com", sourceName: "", refreshSeconds: 60,
+});
+
+function newStore() {
+  const folder = mkdtempSync(join(tmpdir(), "tiles-"));
+  const store = new TileStore(folder);
+  store.setHome(london);
+  return { folder, store };
+}
+
+test("undo brings back a removed tile, an old version and an old size", () => {
+  const { store } = newStore();
+  store.show("bus", store.addVersion(tile("bus")), "small");
+  store.checkpoint();
+  store.show("bus", store.addVersion(tile("bus", "<p>2</p>")), "wide");
+  store.checkpoint();
+  store.remove("bus");
+
+  store.undo();
+  assert.deepEqual(store.placements, [{ id: "bus", version: 2, size: "wide", pinned: false }]);
+  store.undo();
+  assert.deepEqual(store.placements, [{ id: "bus", version: 1, size: "small", pinned: false }]);
+  assert.equal(store.canUndo, false);
+});
+
+test("a version is never overwritten, even after undo", () => {
+  const { store } = newStore();
+  store.show("bus", store.addVersion(tile("bus")), "small");
+  store.checkpoint();
+  store.show("bus", store.addVersion(tile("bus", "<p>2</p>")), "small");
+  store.undo();
+  assert.equal(store.addVersion(tile("bus", "<p>3</p>")), 3);
+  assert.equal(store.read("bus", 2).html, "<p>2</p>");
+});
+
+test("each city keeps its own board, and everything survives a restart", () => {
+  const { folder, store } = newStore();
+  store.show("tube", store.addVersion(tile("tube")), "small");
+  store.setPreferences(["No football"]);
+  store.setHome(delhi);
+  assert.equal(store.placements.length, 0);
+
+  const reopened = new TileStore(folder);
+  assert.equal(reopened.home?.city, "New Delhi");
+  assert.deepEqual(reopened.preferences, ["No football"]);
+  reopened.setHome(london);
+  assert.equal(reopened.placements[0]?.id, "tube");
+});
+
+test("a checkpoint with no change after it is dropped", () => {
+  const { store } = newStore();
+  store.checkpoint();
+  store.dropUnusedCheckpoint();
+  assert.equal(store.canUndo, false);
+});
+
+test("tile ids can't leave the data folder", () => {
+  const { store } = newStore();
+  assert.throws(() => store.read("../../etc", 1));
+  assert.throws(() => store.addVersion(tile("../x")));
+});

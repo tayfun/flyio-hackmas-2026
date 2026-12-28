@@ -1,0 +1,182 @@
+// Saves the user's home, preferences and tiles as plain files.
+//
+// A tile version never changes once written. The board is a list of which version to show, so
+// undo only has to bring back an earlier list.
+
+import { mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import type { Home } from "./city.ts";
+
+export type Size = "small" | "wide" | "tall";
+
+export type Tile = {
+  id: string;
+  title: string;
+  /** Why this matters here, shown to the user. */
+  reason: string;
+  freshness: "live" | "scheduled" | "daily";
+  /** May contain {lat}, {lon} and {today}. */
+  sourceUrl: string;
+  sourceName: string;
+  refreshSeconds: number;
+  html: string;
+};
+
+export type Placement = { id: string; version: number; size: Size; pinned: boolean };
+
+type Board = { tiles: Placement[]; history: Placement[][] };
+type State = { home?: Home; preferences: string[]; boards: Record<string, Board> };
+
+const HISTORY_LIMIT = 20;
+
+export class TileStore {
+  readonly #folder: string;
+  #state: State = { preferences: [], boards: {} };
+
+  constructor(folder: string) {
+    this.#folder = folder;
+    try {
+      this.#state = JSON.parse(readFileSync(this.#statePath, "utf8"));
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
+    }
+  }
+
+  get home(): Home | undefined {
+    return this.#state.home;
+  }
+
+  get preferences(): readonly string[] {
+    return this.#state.preferences;
+  }
+
+  get placements(): readonly Placement[] {
+    return this.#board.tiles;
+  }
+
+  get canUndo(): boolean {
+    return this.#board.history.length > 0;
+  }
+
+  /** Each city keeps its own board, so going back to one is instant. */
+  setHome(home: Home): void {
+    this.#state.home = home;
+    this.#save();
+  }
+
+  setPreferences(preferences: string[]): void {
+    this.#state.preferences = preferences;
+    this.#save();
+  }
+
+  /** Writes a new version without showing it. */
+  addVersion(tile: Tile): number {
+    const last = this.placements.find(({ id }) => id === tile.id)?.version ?? 0;
+    let version = last + 1;
+    while (this.#exists(tile.id, version)) version++;
+    writeFile(this.#tilePath(tile.id, version), JSON.stringify(tile, null, 2));
+    return version;
+  }
+
+  read(id: string, version: number): Tile {
+    return JSON.parse(readFileSync(this.#tilePath(id, version), "utf8"));
+  }
+
+  /** Marks a point that undo returns to. */
+  checkpoint(): void {
+    const { tiles, history } = this.#board;
+    history.push(structuredClone(tiles));
+    if (history.length > HISTORY_LIMIT) history.shift();
+    this.#save();
+  }
+
+  /** Forgets the last checkpoint if nothing changed after it. */
+  dropUnusedCheckpoint(): void {
+    const { tiles, history } = this.#board;
+    if (JSON.stringify(history.at(-1)) === JSON.stringify(tiles)) history.pop();
+    this.#save();
+  }
+
+  undo(): void {
+    this.#board.tiles = this.#board.history.pop() ?? this.#board.tiles;
+    this.#save();
+  }
+
+  /** Shows a version, in the tile's current place if it has one. */
+  show(id: string, version: number, size: Size): void {
+    const placement = this.#find(id);
+    if (placement) Object.assign(placement, { version, size });
+    else this.#board.tiles.push({ id, version, size, pinned: false });
+    this.#save();
+  }
+
+  remove(id: string): void {
+    this.#board.tiles = this.#board.tiles.filter((tile) => tile.id !== id);
+    this.#save();
+  }
+
+  resize(id: string, size: Size): void {
+    const placement = this.#find(id);
+    if (placement) placement.size = size;
+    this.#save();
+  }
+
+  pin(id: string, pinned: boolean): void {
+    const placement = this.#find(id);
+    if (placement) placement.pinned = pinned;
+    this.#save();
+  }
+
+  /** Puts the named tiles first, in that order. The rest keep theirs. */
+  reorder(ids: string[]): void {
+    const rank = (id: string) => (ids.includes(id) ? ids.indexOf(id) : ids.length);
+    this.#board.tiles.sort((a, b) => rank(a.id) - rank(b.id));
+    this.#save();
+  }
+
+  #find(id: string): Placement | undefined {
+    return this.#board.tiles.find((tile) => tile.id === id);
+  }
+
+  get #cityKey(): string {
+    if (!this.home) return "none";
+    return `${this.home.city}-${this.home.country}`.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "-");
+  }
+
+  get #board(): Board {
+    return (this.#state.boards[this.#cityKey] ??= { tiles: [], history: [] });
+  }
+
+  get #statePath(): string {
+    return join(this.#folder, "state.json");
+  }
+
+  #tilePath(id: string, version: number): string {
+    if (!isTileId(id) || !Number.isInteger(version)) throw new Error("Not a tile");
+    return join(this.#folder, "tiles", this.#cityKey, id, `${version}.json`);
+  }
+
+  #exists(id: string, version: number): boolean {
+    try {
+      this.read(id, version);
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  #save(): void {
+    writeFile(this.#statePath, JSON.stringify(this.#state, null, 2));
+  }
+}
+
+export function isTileId(id: string): boolean {
+  return /^[a-z0-9-]{1,40}$/.test(id);
+}
+
+/** Replaces the file in one step, so a crash never leaves half of it. */
+function writeFile(path: string, content: string): void {
+  mkdirSync(dirname(path), { recursive: true });
+  writeFileSync(`${path}.tmp`, content);
+  renameSync(`${path}.tmp`, path);
+}
