@@ -163,9 +163,12 @@ $("find").addEventListener("submit", async (event) => {
     const homes = await call(`/api/addresses?${new URLSearchParams({ q: $("address").value })}`);
     $("find-message").textContent = homes.length ? "Which one is it?" : "No match. Try adding the city or postcode.";
     $("matches").replaceChildren(...homes.map((home) => {
-      const button = make("button", { text: home.label });
+      const button = document.createElement("button");
+      button.textContent = home.label;
       button.addEventListener("click", () => void chooseHome(home));
-      return make("li", {}, button);
+      const item = document.createElement("li");
+      item.append(button);
+      return item;
     }));
   } catch (error) {
     $("find-message").textContent = error.message;
