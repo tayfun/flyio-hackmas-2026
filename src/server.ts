@@ -13,6 +13,8 @@ import { FIRST_BUILD } from "./prompt.ts";
 import { type Places, type Size, SIZES, TileStore } from "./tiles.ts";
 import { fetchImage } from "./fetcher.ts";
 import { findPicture } from "./pictures.ts";
+import { canSpeak, speak } from "./speech.ts";
+import { summariseDay } from "./summary.ts";
 import { TrialRoom } from "./trial.ts";
 
 const PORT = Number(process.env.PORT ?? 8080);
@@ -20,7 +22,7 @@ const HOST = process.env.HOST ?? "127.0.0.1";
 const MAX_BODY_BYTES = 20_000;
 const PAGE_CSP = "default-src 'self'; img-src 'self' data:; frame-src 'self'; frame-ancestors 'self'; base-uri 'none'; form-action 'self'";
 const FILE_TYPES: Record<string, string> = { ".html": "text/html", ".css": "text/css", ".js": "text/javascript" };
-const PAGE_FILES = ["index.html", "app.js", "drag.js", "frames.js", "grid.js", "layout.js", "reveal.js", "style.css", "voice.js"];
+const PAGE_FILES = ["index.html", "app.js", "drag.js", "frames.js", "grid.js", "layout.js", "listen.js", "reveal.js", "style.css", "voice.js"];
 
 const store = new TileStore(process.env.DATA_DIR ?? "data");
 const trials = new TrialRoom();
@@ -58,6 +60,7 @@ async function getBoard() {
     needsBuild: needsBuild(),
     canUndo: store.canUndo,
     agent: agent.activity,
+    canSpeak: await canSpeak(),
     trial: trial ? describe(trial) : null,
   };
 }
@@ -144,6 +147,10 @@ const postRoutes: Record<string, Handler> = {
   "/api/stop": () => agent.stop(),
   "/api/dismiss": () => agent.dismiss(),
   "/api/tile": changeTile,
+  "/api/summary": async () => {
+    if (!(await canSpeak())) throw new UserError("Connect Deepgram to the Sprite to hear your day");
+    return speak(await summariseDay(requireHome(), store.placements.map(({ id }) => id)));
+  },
   "/api/undo": () => store.undo(),
   "/api/trial/start": ({ key }) => trials.start(key),
   "/api/trial/report": ({ key, problem, text }) => trials.report(key, { problem, text }),
@@ -157,6 +164,7 @@ async function handle(request: IncomingMessage, response: ServerResponse): Promi
     // Other sites can't send this type without permission, so they can't act as the user.
     if (request.headers["content-type"] !== "application/json") return sendJson(response, 415, { error: "Send JSON" });
     const result = await postRoutes[url.pathname]!(await readBody(request));
+    if (Buffer.isBuffer(result)) return sendMedia(response, "audio/mpeg", result, "no-store");
     return sendJson(response, 200, result ?? {});
   }
   if (request.method !== "GET") return sendJson(response, 405, { error: "Not allowed" });
@@ -208,11 +216,15 @@ function sendJson(response: ServerResponse, status: number, body: unknown): void
 
 async function sendImage(response: ServerResponse, url: string): Promise<void> {
   const { contentType, body } = await fetchImage(url);
+  sendMedia(response, contentType, body, "private, max-age=86400");
+}
+
+function sendMedia(response: ServerResponse, contentType: string, body: Buffer, caching: string): void {
   response.writeHead(200, {
     "content-type": contentType,
     "content-security-policy": "default-src 'none'",
     "x-content-type-options": "nosniff",
-    "cache-control": "private, max-age=86400",
+    "cache-control": caching,
   });
   response.end(body);
 }

@@ -1,5 +1,6 @@
 // Today's events, read from Google's Calendar MCP server through the Sprites connector.
-// Events are private: they go to the page and nowhere else, never to the AI model.
+// Events are private: they go to the page, and to Deepgram when the person asks to hear their day.
+// Never to the AI model.
 
 export type CalendarEvent = { title: string; url: string; location: string; start: string; end: string; allDay: boolean };
 

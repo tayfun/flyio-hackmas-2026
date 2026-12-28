@@ -10,6 +10,7 @@ Built for [Fly.io Hack-mas 2026](https://fly.io/hackmas). It runs on a [Fly Spri
 - Every new tile is drawn out of sight in your open page first. If it breaks, overflows or shows bad values, the agent gets the reason and tries again.
 - Tiles run in sealed frames with no internet access. The agent can restyle your calendar tile, but only ever sees an invented example of its data.
 - Speak your request with the mic button, in browsers with speech recognition (Chrome, Edge, Safari). Your browser turns speech into text, and some send the audio to their maker for that. The request is sent after 2 seconds of silence, unless you click the mic or type first.
+- Press "Hear your day" for a spoken summary of the weather, your calendar and the next departure, in a [Deepgram](https://deepgram.com) voice. Our own code writes it, so your calendar still never reaches the AI model. Deepgram does get the text, including event titles and times.
 - Photos of the city and of each tile's subject, and tiles you can read at a glance.
 - Click the city's name to add another city or go back to one. Each keeps its own tiles.
 - Each city gets its own design. Ask for another look, such as "dark, neon, retro arcade", and it's remembered for the next city too.
@@ -38,7 +39,7 @@ Then open http://localhost:8080.
 | `HOST`, `PORT` | Where to listen. **There is no login, so only listen publicly behind a private Sprite URL** | `127.0.0.1`, `8080` |
 | `DATA_DIR` | Where tiles and preferences are saved | `data` |
 
-On a Sprite, the Anthropic connector is used automatically, and `exa` adds web search. Elsewhere, the model uses the logins you already have in Pi.
+On a Sprite, the Anthropic connector is used automatically, `deepgram` adds the spoken summary, and `exa` adds web search. Restart the app after connecting Deepgram. Elsewhere, the model uses the logins you already have in Pi.
 
 ## Put it on a Sprite
 

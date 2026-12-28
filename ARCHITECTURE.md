@@ -56,7 +56,7 @@ flowchart TB
     frames["frames.js<br/>runs and tests tiles"]
     grid["grid.js, layout.js, drag.js<br/>move and resize"]
     reveal["reveal.js<br/>shows off new tiles"]
-    voice["voice.js<br/>speech to text"]
+    voice["voice.js, listen.js<br/>speak and listen"]
     app --> frames & grid & reveal & voice
   end
 
@@ -72,9 +72,11 @@ flowchart TB
     pictures["pictures.ts<br/>Wikipedia photos"]
     city["city.ts, calendar.ts<br/>data for your address"]
     fetcher["fetcher.ts<br/>safe downloads"]
+    summary["summary.ts, speech.ts<br/>the day, read aloud"]
     spriteenv["sprite.ts<br/>connectors, staying awake"]
 
-    server --> agent & trial & store & frame & design & feeds & pictures
+    server --> agent & trial & store & frame & design & feeds & pictures & summary
+    summary --> feeds & spriteenv
     agent --> trial & store & design & feeds & pictures & spriteenv
     store --> builtin
     feeds --> city & fetcher
@@ -247,4 +249,4 @@ flowchart LR
 | Another website sends requests as you | Changes must be sent as JSON, which browsers don't let other sites do without permission |
 | The agent undoes your choices | Unless you ask, its tools refuse to change pinned or built-in tiles, your preferences or an existing design |
 
-**What does leave the Sprite:** the prompt gives the model your city, a location rounded to about 1 km, nearby stop names, your preferences and the tiles' details. Weather, transport and other sources get coordinates accurate to about 10 metres or better, because they need them to answer. Address search sends what you type to Photon.
+**What does leave the Sprite:** "Hear your day" sends its text to Deepgram, including the titles and times of today's events, but only when you press it. The prompt gives the model your city, a location rounded to about 1 km, nearby stop names, your preferences and the tiles' details. Weather, transport and other sources get coordinates accurate to about 10 metres or better, because they need them to answer. Address search sends what you type to Photon.

@@ -2,6 +2,7 @@
 
 import { fillFrame, tryTile } from "./frames.js";
 import { makeGrid } from "./grid.js";
+import { connectListen } from "./listen.js";
 import { reveal } from "./reveal.js";
 import { connectVoice } from "./voice.js";
 
@@ -65,6 +66,7 @@ async function refreshBoard() {
       grid.show(board.tiles, board.places);
       void revealNewTiles();
     }
+    $("listen").hidden = !board.canSpeak;
     $("undo").disabled = !board.canUndo || board.agent.busy;
     if (board.trial) void tryTile(board.trial, makeTile(board.trial), board.look.theme, call);
   } catch (error) {
@@ -303,6 +305,8 @@ $("ask").addEventListener("submit", async (event) => {
   await change("/api/ask", { text });
 });
 connectVoice($("speak"), $("request"), showMessage);
+const stopListening = connectListen($("listen"), showMessage);
+$("speak").addEventListener("click", stopListening); // or the microphone would hear it
 $("undo").addEventListener("click", () => change("/api/undo"));
 $("stop").addEventListener("click", () => change("/api/stop"));
 $("close-status").addEventListener("click", () => {
