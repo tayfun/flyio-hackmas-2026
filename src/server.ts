@@ -21,8 +21,8 @@ const PORT = Number(process.env.PORT ?? 8080);
 const HOST = process.env.HOST ?? "127.0.0.1";
 const MAX_BODY_BYTES = 20_000;
 const PAGE_CSP = "default-src 'self'; img-src 'self' data:; frame-src 'self'; frame-ancestors 'self'; base-uri 'none'; form-action 'self'";
-const FILE_TYPES: Record<string, string> = { ".html": "text/html", ".css": "text/css", ".js": "text/javascript" };
-const PAGE_FILES = ["index.html", "app.js", "drag.js", "frames.js", "grid.js", "layout.js", "listen.js", "reveal.js", "style.css", "voice.js"];
+const FILE_TYPES: Record<string, string> = { ".html": "text/html", ".css": "text/css", ".js": "text/javascript", ".svg": "image/svg+xml", ".png": "image/png" };
+const PAGE_FILES = ["index.html", "app.js", "drag.js", "frames.js", "grid.js", "icon.svg", "layout.js", "listen.js", "og.png", "reveal.js", "style.css", "voice.js"];
 
 const store = new TileStore(process.env.DATA_DIR ?? "data");
 const trials = new TrialRoom();
@@ -198,7 +198,7 @@ async function handle(request: IncomingMessage, response: ServerResponse): Promi
 
   const file = url.pathname === "/" ? "index.html" : url.pathname.slice(1);
   if (!PAGE_FILES.includes(file)) return sendJson(response, 404, { error: "Not found" });
-  const content = await readFile(new URL(`../public/${file}`, import.meta.url), "utf8");
+  const content = await readFile(new URL(`../public/${file}`, import.meta.url));
   send(response, 200, FILE_TYPES[extname(file)]!, content, PAGE_CSP);
 }
 
@@ -236,7 +236,7 @@ function sendMedia(response: ServerResponse, contentType: string, body: Buffer, 
   response.end(body);
 }
 
-function send(response: ServerResponse, status: number, type: string, body: string, csp: string): void {
+function send(response: ServerResponse, status: number, type: string, body: string | Buffer, csp: string): void {
   response.writeHead(status, {
     "content-type": `${type}; charset=utf-8`,
     "content-security-policy": csp,
