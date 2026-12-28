@@ -1,6 +1,6 @@
 # Architecture
 
-How Life Dashboard works today, and where to find each part. [PLAN.md](PLAN.md) has the reasons behind the choices, and [README.md](README.md) says how to run it.
+How Life Happens works today, and where to find each part. [PLAN.md](PLAN.md) has the reasons behind the choices, and [README.md](README.md) says how to run it.
 
 ## The idea in one minute
 

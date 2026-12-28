@@ -1,4 +1,4 @@
-# Life Dashboard: plan
+# Life Happens: plan
 
 Enter an address and a personal agent builds a dashboard for that city: time, weather, your calendar, the next bus or train nearby, and whatever else matters there. London might get Tube disruption, Delhi air quality, Zermatt snow depth.
 

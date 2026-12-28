@@ -252,4 +252,4 @@ createServer((request, response) => {
     if (!(error instanceof UserError)) console.error(request.method, request.url, error);
     sendJson(response, error instanceof UserError ? 400 : 502, { error: error.message });
   });
-}).listen(PORT, HOST, () => console.log(`Life Dashboard is on http://${HOST}:${PORT}`));
+}).listen(PORT, HOST, () => console.log(`Life Happens is on http://${HOST}:${PORT}`));

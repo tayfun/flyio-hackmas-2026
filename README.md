@@ -1,4 +1,4 @@
-# Life Dashboard
+# Life Happens
 
 Enter an address, and a personal agent builds a live dashboard for that city: time, weather, air, your calendar, the next buses and trains nearby, and whatever else matters there today. Ask for changes in plain words.
 
