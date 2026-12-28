@@ -142,7 +142,7 @@ export class Agent {
       const { title, reason, sourceUrl } = this.#store.read(placement.id, placement.version);
       return { ...placement, title, reason, sourceUrl };
     });
-    return describeSituation(home, facts, tiles, this.#store.design, this.#store.name, this.#store.preferences, list.items);
+    return describeSituation(home, facts, tiles, this.#store.design, this.#store.preferences, list.items);
   }
 
   async #createSession(task: Task): Promise<Session> {
