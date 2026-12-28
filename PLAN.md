@@ -72,6 +72,7 @@ Each version is one JSON file that never changes, so undo only switches version 
   "freshness": "live",                // live | scheduled | daily
   "sourceUrl": "https://api.tfl.gov.uk/Line/Mode/tube/Status",
   "sourceName": "Transport for London",
+  "sourcePage": "https://tfl.gov.uk/tube-dlr-overground/status/", // where a person can check it
   "refreshSeconds": 300,
   "html": "…"
 }
@@ -82,6 +83,8 @@ Size, pin and order belong to the dashboard, in `state.json`, with the user's pr
 The page finds the new tile when it polls, says it has started, draws it out of sight at full size, and reports errors, blank output, bad values or content that doesn't fit. No answer within 15 seconds means the tile froze. If no page is open, only the data is checked.
 
 **Honesty rule:** every tile shows its source and last update time. Transport says "live" or "scheduled", never a guess. Stale data is marked as stale.
+
+**Links:** the source line opens `sourcePage`, and items in a tile link to their own pages. `save_tile` refuses links that lead to a missing page. Sealed frames can't open pages, so the frame asks the page to, which it does only for https and only for the tile just clicked. A calendar tile may only open addresses that came with the calendar data, so a link can't carry events out.
 
 ## 4. What we learned about Pi core
 
