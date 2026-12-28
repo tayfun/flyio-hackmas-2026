@@ -10,6 +10,33 @@ const MIN_COLUMN = 290;
 const SCROLL_ZONE = 70; // pixels from the top or bottom of the window
 
 /**
+ * Calls `update` with where the mouse is on the page, which also changes when the page scrolls. It scrolls by
+ * itself when the mouse is pulled to the top or bottom of the window.
+ */
+function followMouse(down, update) {
+  let mouse = down;
+  const follow = () => update({ pageX: mouse.clientX + scrollX, pageY: mouse.clientY + scrollY });
+  const scrolling = setInterval(() => {
+    const past = Math.min(0, mouse.clientY - SCROLL_ZONE) || Math.max(0, mouse.clientY - innerHeight + SCROLL_ZONE);
+    // Not when a drag only starts there.
+    if (past * (mouse.clientY - down.clientY) <= 0) return;
+    scrollBy(0, past / 5);
+    follow();
+  }, 16);
+  addEventListener("scroll", follow);
+  return {
+    move: (event) => {
+      mouse = event;
+      follow();
+    },
+    stop: () => {
+      clearInterval(scrolling);
+      removeEventListener("scroll", follow);
+    },
+  };
+}
+
+/**
  * `save({ id, columns, places, size })` stores what a person changed.
  * `onSaved(problem)` runs after it, when the board can be drawn again.
  */
@@ -66,32 +93,19 @@ export function makeGrid(container, save, onSaved) {
     const { id } = element.dataset;
     const before = layout;
     const from = boxOf(id);
-    let mouse = down;
-
-    const update = () => {
-      // Page positions, so they stay right while the page scrolls.
-      const to = { pageX: mouse.clientX + scrollX, pageY: mouse.clientY + scrollY };
+    const mouse = followMouse(down, (to) => {
       element.style.translate = `${to.pageX - down.pageX}px ${to.pageY - down.pageY}px`;
       const moved = cellsBetween(down, to);
       draw(moveBox(before, id, { x: from.x + moved.x, y: from.y + moved.y }), id);
-    };
-    const scrolling = setInterval(() => {
-      const past = Math.min(0, mouse.clientY - SCROLL_ZONE) || Math.max(0, mouse.clientY - innerHeight + SCROLL_ZONE);
-      if (past) scrollBy(0, past / 5);
-    }, 16);
-    addEventListener("scroll", update);
+    });
     element.classList.add("moving");
     container.append(slot);
     draw(before, id);
 
     return {
-      move: (event) => {
-        mouse = event;
-        update();
-      },
+      move: mouse.move,
       end: (wasCancelled) => {
-        clearInterval(scrolling);
-        removeEventListener("scroll", update);
+        mouse.stop();
         slot.remove();
         const dropped = element.getBoundingClientRect();
         element.style.translate = "";
@@ -110,10 +124,12 @@ export function makeGrid(container, save, onSaved) {
     isBusy = true;
     const { id } = element.dataset;
     const before = layout;
+    const mouse = followMouse(down, (to) => draw(resizeBox(before, id, edges, cellsBetween(down, to))));
     element.classList.add("resizing");
     return {
-      move: (event) => draw(resizeBox(before, id, edges, cellsBetween(down, event))),
+      move: mouse.move,
       end: (wasCancelled) => {
+        mouse.stop();
         element.classList.remove("resizing");
         if (wasCancelled) draw(before);
         void finish(id, before);

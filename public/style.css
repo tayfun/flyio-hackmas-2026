@@ -192,6 +192,7 @@ header { display: flex; align-items: baseline; gap: 14px; margin-bottom: 14px; }
 [data-edge="bottom right"]::after { inset: auto 5px 5px auto; width: 14px; height: 14px; background: none; border: solid var(--accent); border-width: 0 4px 4px 0; border-radius: 0 0 6px; }
 [data-edge]:hover::after, .resizing [data-edge]:active::after { opacity: 1; }
 #tiles > .resizing { z-index: 2; outline: 3px solid var(--accent); }
+#tiles:has(> .resizing) { margin-bottom: calc(var(--row) + var(--gap)); } /* room to pull the last row down */
 /* Frames would swallow the mouse. They step aside while dragging, and already when it could start, so a quick pull works too. */
 [data-dragging] iframe, #tiles:has(:is([data-edge], .top, footer):hover) iframe { pointer-events: none; }
 @media (hover: none) { [data-edge] { display: none; } }
