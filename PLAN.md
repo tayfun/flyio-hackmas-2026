@@ -27,6 +27,7 @@ The deadline is "before midnight PST on Friday, January 1", which can be read tw
 | Real Google Calendar, no mocks | Decided. The demo uses a separate Google account |
 | London first, any city by design | London data is tested; other cities prove the idea |
 | Data decides what matters, not country rules | "India means pollution" is a stereotype; a reading of 223 is a fact |
+| Simplest thing that works: one process, plain files, no framework | Less to break, easier to maintain |
 | **Pi gets no shell and no file access** | See section 5. This is the main safety decision |
 
 ## 3. How it works
@@ -39,7 +40,7 @@ Browser                        Sprite (Node server)                 Outside
 │  ┌─────────────┐  │  frame   │                          │
 │  │ agent tile  │◄─┼──────────│ Tile store               │
 │  │ (sealed)    │  │  errors  │        ▲                 │
-│  └─────────────┘──┼─────────►│ Pi session, 5 own tools  │──► Claude (connector)
+│  └─────────────┘──┼─────────►│ Pi session, 4 own tools  │──► Claude (connector)
 └───────────────────┘          └──────────────────────────┘──► web search (connector)
 ```
 
@@ -93,7 +94,7 @@ Tested locally with Pi **0.87.1**, which was already installed here. The current
 - **Discovery can be switched off** with `DefaultResourceLoader`'s `noExtensions`, `noSkills`, `noPromptTemplates`, `noThemes` and `noContextFiles`, plus our own `systemPrompt`. The session ran with all of these set; still check the final prompt for stray local content.
 
 ### From the docs
-- `session.subscribe()` streams tool starts and ends. That feeds the "agent is building…" display.
+- `session.subscribe()` streams tool starts and ends. The server keeps the latest one as the "agent is building…" status.
 - Use `agent_settled` to know Pi has finished. `agent_end` can be followed by retries or queued work.
 - Calling `prompt()` during a run is rejected unless you choose: `steer()` enters after the current turn, `followUp()` after the run. User requests during a build should use `steer()`.
 - `abort()` stops a run and waits for idle. `dispose()` cleans up. We need our own time and turn limits.
@@ -111,18 +112,19 @@ await modelRuntime.setRuntimeApiKey("anthropic", "sprites-gateway"); // placehol
 const { session } = await createAgentSession({
   modelRuntime, model, resourceLoader, settingsManager, sessionManager,
   noTools: "builtin",
-  customTools: [cityFacts, searchWeb, trySource, saveTile, setLayout],
+  customTools: [searchWeb, trySource, saveTile, updateDashboard],
 });
 ```
 
-### Pi's five tools
+### Pi's four tools
 | Tool | Does |
 |---|---|
-| `city_facts` | Returns the live numbers and nearby stops we already have |
 | `search_web` | Searches through a connector |
 | `try_source` | Fetches a candidate URL through the safe fetcher and returns a sample |
-| `save_tile` | Stores a version, runs the tests, throws if they fail |
-| `set_layout` | Orders and sizes tiles, within the user's preferences |
+| `save_tile` | Stores a version, tests it, throws if it fails |
+| `update_dashboard` | Orders, resizes or removes tiles, and saves preferences the user stated |
+
+The city's live numbers go straight into the prompt, so they need no tool.
 
 ## 5. Safety
 
@@ -142,7 +144,7 @@ A Sprite network policy is a useful extra layer, but can't be the main one: an "
 
 - **Finding a connector:** `sprite-env connectors find <name>` returns its state and `connector.gateway_base_url`. `connector.usage_snippet` shows the request path. A connector with no access policy denies every Sprite.
 - **Background work doesn't keep a Sprite awake.** It sleeps after 30 idle seconds, even mid-build. Take a lease first: `sprite-env keep-awake --for 15m`.
-- **An open connection does keep it awake**, and costs money. Stream only during builds. Otherwise refresh about once a minute, and stop when the tab is hidden.
+- **An open connection does keep it awake**, and costs money. So the page uses plain polling, with no streaming: every 2 seconds during a build, otherwise once a minute, and not at all when the tab is hidden.
 - **Register the server as a service** so it restarts and wakes on request: `sprite-env service register http --port 8080 --restart always -- …`.
 - **Restoring a checkpoint rolls back everything**, including preferences, and restarts the Sprite. Use our own tile versions for undo, and checkpoints only before risky deploys.
 - **Automations** can wake it on a schedule: a morning refresh before you get up.
@@ -187,8 +189,33 @@ Each step ends in something that works. If time runs out, stop after any step fr
 - A tile with bad data, a script error or an endless loop doesn't break the page.
 - Preferences survive an agent rebuild.
 
+### Code layout
+One Node process, one direction of dependencies: `server` uses the modules below it, and they don't use each other unless noted.
+
+```
+src/
+  server.ts      routes, and starting a build
+  agent.ts       Pi session and its four tools (uses tiles, fetcher)
+  tiles.ts       saves and loads tiles, versions, preferences
+  fetcher.ts     the only code that fetches agent-chosen URLs
+  calendar.ts    today's events through the connector
+  city.ts        weather, air and nearby departures
+public/
+  index.html, app.js, style.css
+  frame.js       the bridge inside each agent tile
+data/            plain files, not in git
+  preferences.json
+  tiles/<id>/<version>.json + .html
+```
+
 ### Stack
-Node 22.19+, TypeScript, one small HTTP server, SQLite, a plain browser front end. Pin exact Pi versions. Keep Roam's MIT notice with any code adapted from it.
+- Node 22.19+ runs the TypeScript directly, so there is no build step.
+- Node's own HTTP server and plain browser JavaScript, no frameworks.
+- Plain files, no database: one user, a few dozen tiles, and easy to inspect.
+- Pi is the only planned runtime dependency, pinned to an exact version.
+- Keep Roam's MIT notice with any code adapted from it.
+
+Add something heavier only when one of these stops being enough.
 
 ## 9. What Tayfun needs to do
 
