@@ -41,15 +41,29 @@ export function isPublicAddress(address: string): boolean {
 
 /** Fetches public https data. JSON is parsed; anything else comes back as text. */
 export async function fetchPublic(input: string): Promise<Fetched> {
+  const { contentType, body } = await follow(input);
+  return { contentType, data: parseBody(body.toString("utf8")) };
+}
+
+/** Fetches a public https photo. SVG is left out, because it can contain scripts. */
+export async function fetchImage(input: string): Promise<{ contentType: string; body: Buffer }> {
+  const { contentType, body } = await follow(input);
+  const type = contentType.split(";")[0]!.trim().toLowerCase();
+  if (!["image/jpeg", "image/png", "image/webp", "image/gif", "image/avif"].includes(type)) throw new Error("That isn't a photo");
+  return { contentType: type, body };
+}
+
+async function follow(input: string): Promise<RawResponse> {
   let url = checkUrl(input);
   for (let hop = 0; hop <= MAX_REDIRECTS; hop++) {
-    const { status, location, contentType, body } = await get(url);
+    const answer = await get(url);
+    const { status, location, body } = answer;
     if (status >= 300 && status < 400 && location) {
       url = checkUrl(new URL(location, url).href);
       continue;
     }
-    if (status !== 200) throw new Error(`${url.host} answered ${status}: ${body.slice(0, 200)}`);
-    return { contentType, data: parseBody(body) };
+    if (status !== 200) throw new Error(`${url.host} answered ${status}: ${body.toString("utf8").slice(0, 200)}`);
+    return answer;
   }
   throw new Error("Too many redirects");
 }
@@ -62,7 +76,7 @@ function parseBody(body: string): unknown {
   }
 }
 
-type RawResponse = { status: number; location?: string; contentType: string; body: string };
+type RawResponse = { status: number; location?: string; contentType: string; body: Buffer };
 
 function get(url: URL): Promise<RawResponse> {
   return new Promise((resolve, reject) => {
@@ -95,7 +109,7 @@ function get(url: URL): Promise<RawResponse> {
             status: response.statusCode ?? 0,
             location: response.headers.location,
             contentType: response.headers["content-type"] ?? "",
-            body: Buffer.concat(chunks).toString("utf8"),
+            body: Buffer.concat(chunks),
           }),
         );
       },

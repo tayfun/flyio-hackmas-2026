@@ -17,6 +17,7 @@ import { type Design, lookOf, PANELS, PATTERNS, TITLE_FONTS } from "./design.ts"
 import { type CityFacts, fillUrl, isPrivate, readCityFacts, readFeed, readForAgent } from "./feeds.ts";
 import { checkUrl } from "./fetcher.ts";
 import { describeSituation, SYSTEM_PROMPT } from "./prompt.ts";
+import { findPicture } from "./pictures.ts";
 import { allowSleep, findGateway, keepAwake } from "./sprite.ts";
 import { isTileId, SIZES, type TileStore } from "./tiles.ts";
 import type { TrialRoom } from "./trial.ts";
@@ -30,6 +31,8 @@ const SAMPLE_CHARACTERS = 6_000;
 const THINKING = "Thinking and writing";
 
 const oneOf = <T extends string>(values: readonly T[]) => Type.Union(values.map((value) => Type.Literal(value)));
+
+const PICTURE = "Title of an English Wikipedia article about a concrete thing or place, for its main photo";
 
 type Session = Awaited<ReturnType<typeof createAgentSession>>["session"];
 type Task = { home: Home; request: string; askedByUser: boolean };
@@ -169,6 +172,7 @@ export class Agent {
         title: Type.String({ maxLength: 40 }),
         reason: Type.String({ maxLength: 120, description: "Empty for a built-in tile" }),
         size: oneOf(SIZES),
+        picture: Type.Optional(Type.String({ maxLength: 100, description: PICTURE })),
         freshness: Type.Union([Type.Literal("live"), Type.Literal("scheduled"), Type.Literal("daily")]),
         sourceUrl: Type.String(),
         sourceName: Type.String({ maxLength: 40, description: "Who provides the data" }),
@@ -176,7 +180,7 @@ export class Agent {
         refreshSeconds: Type.Integer({ minimum: 60, maximum: 86_400 }),
         html: Type.String({ maxLength: 60_000 }),
       }),
-      execute: async (_id, { size, ...tile }) => {
+      execute: async (_id, { size, picture, ...tile }) => {
         if (!isTileId(tile.id)) throw new Error("Use only lowercase letters, digits and dashes in the id");
         if (!mayChange(tile.id)) throw new Error("Only the person can change this tile. Leave it as it is");
         if ((failures.get(tile.id) ?? 0) >= MAX_TRIES_PER_TILE) throw new Error("This tile failed too often. Move on without it");
@@ -185,11 +189,15 @@ export class Agent {
           checkUrl(fillUrl(tile.sourcePage, home));
           await readFeed(tile.sourceUrl, home, tile.refreshSeconds);
           const version = this.#store.addVersion(tile);
-          const { problem, text } = await this.#trials.try({ id: tile.id, version, size });
+          const [{ problem, text }, noPhoto] = await Promise.all([
+            this.#trials.try({ id: tile.id, version, size }),
+            withoutPhoto(picture ? [picture] : []),
+          ]);
           const shows = text && !isPrivate(tile.sourceUrl) ? ` It shows: ${text}` : "";
           if (problem) throw new Error(problem + shows);
           this.#store.show(tile.id, version, size);
-          return reply(`The tile is on the dashboard.${shows}`);
+          if (picture && !noPhoto) this.#store.setPicture(tile.id, picture);
+          return reply(`The tile is on the dashboard.${noPhoto}${shows}`);
         } catch (error) {
           failures.set(tile.id, (failures.get(tile.id) ?? 0) + 1);
           throw new Error(`Tile test failed: ${(error as Error).message}`);
@@ -200,7 +208,7 @@ export class Agent {
     const updateDashboard = defineTool({
       name: "update_dashboard",
       label: "Update the dashboard",
-      description: "Orders, resizes, removes or restores tiles, and saves lasting preferences the person has stated.",
+      description: "Orders, resizes, removes or restores tiles, sets their photos, and saves lasting preferences the person has stated.",
       executionMode: "sequential",
       parameters: Type.Object({
         order: Type.Optional(Type.Array(Type.String(), { description: "Every tile id, in the order to show them" })),
@@ -216,29 +224,33 @@ export class Agent {
             }),
           ),
         ),
+        pictures: Type.Optional(
+          Type.Array(Type.Object({ id: Type.String(), picture: Type.String({ maxLength: 100, description: `${PICTURE}. Empty for no photo` }) })),
+        ),
         preferences: Type.Optional(
           Type.Array(Type.String({ maxLength: 120 }), { maxItems: 20, description: "The full new list. Only what the person said" }),
         ),
       }),
-      execute: async (_id, { order, remove = [], restore = [], resize = [], preferences }) => {
+      execute: async (_id, { order, remove = [], restore = [], resize = [], pictures = [], preferences }) => {
         this.#status = "Arranging the dashboard";
-        const fixed = [...remove, ...restore, ...resize.map(({ id }) => id)].filter((id) => !mayChange(id));
+        const fixed = [...remove, ...restore, ...[...resize, ...pictures].map(({ id }) => id)].filter((id) => !mayChange(id));
         if (fixed.length) throw new Error(`Only the person can change ${fixed.join(", ")}. Leave them as they are`);
         const restorable = builtInPlacements(home);
         const unavailable = restore.filter((id) => !restorable.some((tile) => tile.id === id));
         if (unavailable.length) throw new Error(`Not available in this city: ${unavailable.join(", ")}`);
-        const missing = [...remove, ...resize.map(({ id }) => id)].filter((id) => !find(id));
+        const missing = [...remove, ...[...resize, ...pictures].map(({ id }) => id)].filter((id) => !find(id));
         if (missing.length) throw new Error(`Not on the dashboard: ${missing.join(", ")}`);
         if (preferences && !askedByUser) throw new Error("Only the person can change preferences");
         for (const id of remove) this.#store.remove(id);
         for (const { id, version, size } of restorable) if (restore.includes(id)) this.#store.show(id, version, size);
         for (const { id, size } of resize) this.#store.resize(id, size);
+        for (const { id, picture } of pictures) this.#store.setPicture(id, picture || undefined);
         // Unasked, the built-in tiles stay first, and an order that a person has arranged stays as it is.
         const isArranged = this.#store.placements.some(({ pinned }) => pinned);
         if (order && askedByUser) this.#store.reorder(order);
         else if (order && !isArranged) this.#store.reorder([...BUILT_IN_IDS, ...order]);
         if (preferences) this.#store.setPreferences(preferences);
-        return reply("Done");
+        return reply(`Done.${await withoutPhoto(pictures.map(({ picture }) => picture).filter(Boolean))}`);
       },
     });
 
@@ -262,12 +274,13 @@ export class Agent {
         radius: Type.Integer({ minimum: 0, maximum: 32 }),
         day: palette,
         night: palette,
+        picture: Type.String({ maxLength: 100, description: `${PICTURE}. Shown large at the top: a skyline, landmark or street of this city` }),
       }),
       execute: async (_id, design) => {
         this.#status = `Designing ${design.name}`;
         for (const theme of ["day", "night"] as const) lookOf(design, theme); // throws if it can't be drawn
         this.#store.setDesign(design);
-        return reply("The dashboard has the new design");
+        return reply(`The dashboard has the new design.${await withoutPhoto([design.picture])}`);
       },
     });
     // A design someone chose only changes when the person asks.
@@ -332,6 +345,13 @@ function findError(session: Session): string | undefined {
 
 function reply(text: string) {
   return { content: [{ type: "text" as const, text }], details: {} };
+}
+
+/** Tells the agent which articles have no photo. A missing photo is never worth failing for. */
+async function withoutPhoto(articles: string[]): Promise<string> {
+  const pictures = await Promise.all(articles.map((article) => findPicture(article).catch(() => undefined)));
+  const missing = articles.filter((_, index) => !pictures[index]);
+  return missing.length ? ` No photo found for ${missing.join(", ")}. Try another article with update_dashboard or set_design.` : "";
 }
 
 function hostOf(url: string): string {

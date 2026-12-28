@@ -1,22 +1,27 @@
 <style>
-  #page { display: block; text-decoration: none; }
-  #index { font-family: var(--title-font); color: var(--accent-3); font-size: 46px; line-height: 1.2; font-weight: 600; letter-spacing: -0.03em; }
-  #level { display: flex; align-items: center; gap: 8px; margin-top: 6px; }
-  #level i { width: 11px; height: 11px; border-radius: 50%; }
+  #page { display: flex; flex-direction: column; justify-content: center; height: 100vh; text-decoration: none; }
+  #top { display: flex; align-items: baseline; gap: 12px; }
+  #index { font-family: var(--title-font); font-size: 64px; line-height: 1.15; font-weight: 600; letter-spacing: -0.03em; }
+  #words { font-size: 20px; font-weight: 600; }
+  /* The bands of the US index, 50 points each and then wider */
+  #scale { position: relative; height: 14px; margin: 12px 0; border-radius: 7px;
+    background: linear-gradient(90deg, #2fb457 0 16.6%, #f2c230 16.6% 33.3%, #f08c3a 33.3% 50%, #dc3c3d 50% 66.6%, #8f3f97 66.6%); }
+  #marker { position: absolute; top: -5px; width: 8px; height: 24px; margin-left: -4px; border-radius: 4px; background: var(--ink); border: 2px solid var(--panel); }
   #detail { color: var(--muted); }
 </style>
 <a id="page">
-  <div id="index"></div>
-  <div id="level"><i id="dot"></i><span id="words"></span></div>
+  <div id="top"><span id="index"></span><span id="words"></span></div>
+  <div id="scale"><i id="marker"></i></div>
   <div id="detail"></div>
 </a>
 <script>
   dash.onData(({ usAqi, pm25, level }, { sourcePage }) => {
     page.href = sourcePage;
     const colours = { Good: "good", Moderate: "warning", "Unhealthy for some": "serious" };
-    dot.style.background = `var(--${colours[level] ?? "critical"})`;
+    index.style.color = `var(--${colours[level] ?? "critical"})`;
     index.textContent = usAqi;
     words.textContent = level;
+    marker.style.left = `${Math.min(98, Math.max(2, usAqi / 3))}%`;
     detail.textContent = `US index. Fine particles ${pm25} µg/m³`;
   });
 </script>

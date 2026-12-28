@@ -1,21 +1,47 @@
 <style>
-  #page { display: block; text-decoration: none; }
-  #temperature { font-family: var(--title-font); color: var(--accent-2); font-size: 60px; line-height: 1.2; font-weight: 600; letter-spacing: -0.03em; }
-  p { margin: 2px 0 0; }
-  #range { color: var(--muted); margin-top: 2px; }
+  #page { display: flex; flex-direction: column; height: 100vh; text-decoration: none; }
+  #now { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex: 1; min-height: 0; }
+  #temperature { font-family: var(--title-font); font-size: 64px; line-height: 1.15; font-weight: 600; letter-spacing: -0.03em; }
+  svg { height: min(100%, 190px); max-width: 55%; aspect-ratio: 12 / 10; }
+  p { margin: 0; }
+  #range { color: var(--muted); }
+  #rain { height: 8px; margin: 8px 0 4px; border-radius: 4px; background: var(--line); }
+  #rain i { display: block; height: 100%; border-radius: 4px; background: #3d9be9; }
 </style>
 <a id="page">
-  <div id="temperature"></div>
+  <div id="now"><div id="temperature"></div><svg id="sky" viewBox="0 0 120 100" aria-hidden="true"></svg></div>
   <p id="summary"></p>
+  <div id="rain"><i></i></div>
   <p id="range"></p>
 </a>
 <script>
+  const SUN = '<circle cx="60" cy="50" r="24" fill="#ffb81c"/><g stroke="#ffb81c" stroke-width="6" stroke-linecap="round"><path d="M60 6v9M60 85v9M16 50h9M95 50h9M29 19l6 6M85 75l6 6M29 81l6-6M85 25l6-6"/></g>';
+  const MOON = '<path d="M72 14a37 37 0 1 0 22 55A31 31 0 0 1 72 14z" fill="#f4d47c"/>';
+  const cloud = (colour) => `<path d="M34 74a18 18 0 0 1-1-36 25 25 0 0 1 48-5 20.5 20.5 0 0 1 5 41z" fill="${colour}"/>`;
+  const drops = (length) => `<g stroke="#3d9be9" stroke-width="5" stroke-linecap="round">${[40, 60, 80].map((x) => `<path d="M${x} 80l${-length / 3} ${length}"/>`).join("")}</g>`;
+  const FLAKES = '<g fill="#8fd0f5">' + [[38, 84], [60, 90], [82, 84]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="5"/>`).join("") + "</g>";
+  const BOLT = '<path d="M64 58L46 82h13l-6 18 22-27H62z" fill="#ffb81c"/>';
+  const FOG = '<g stroke="#9fb0bd" stroke-width="7" stroke-linecap="round"><path d="M22 30h62M34 48h66M18 66h70M36 84h50"/></g>';
+  const pictures = (light) => ({
+    Clear: light,
+    "Partly cloudy": `<g transform="translate(26 -14) scale(.8)">${light}</g>${cloud("#c3d0da")}`,
+    Overcast: cloud("#93a5b3"),
+    Fog: FOG,
+    Drizzle: cloud("#93a5b3") + drops(8),
+    Rain: cloud("#74889a") + drops(15),
+    Showers: `<g transform="translate(26 -14) scale(.8)">${light}</g>${cloud("#93a5b3")}${drops(13)}`,
+    Snow: cloud("#b4c4d0") + FLAKES,
+    "Snow showers": cloud("#b4c4d0") + FLAKES,
+    Thunderstorm: cloud("#5f7284") + BOLT,
+  });
   dash.onData((weather, { sourcePage }) => {
     page.href = sourcePage;
     const degrees = (value) => `${Math.round(value)}°`;
     const snow = weather.snowDepthCm ? `, ${weather.snowDepthCm} cm of snow` : "";
     temperature.textContent = degrees(weather.temperature);
+    sky.innerHTML = pictures(weather.isDay ? SUN : MOON)[weather.summary] ?? "";
     summary.textContent = `${weather.summary}, feels like ${degrees(weather.feelsLike)}${snow}`;
+    rain.firstChild.style.width = `${weather.rainChance}%`;
     range.textContent = `${degrees(weather.low)} to ${degrees(weather.high)} today, ${weather.rainChance}% chance of rain`;
   });
 </script>

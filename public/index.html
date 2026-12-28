@@ -24,17 +24,20 @@
     </main>
 
     <div id="dashboard" hidden>
-      <header>
-        <h1 id="city"></h1>
-        <button id="move" class="link">Change address</button>
-      </header>
-
-      <form id="ask">
-        <label for="request" class="sr-only">Ask for a change</label>
-        <input id="request" autocomplete="off" maxlength="1000" placeholder="Ask for a change, like “add gigs this weekend”">
-        <button>Ask</button>
-        <button type="button" id="undo" class="quiet">Undo</button>
-      </form>
+      <div id="hero" class="photo">
+        <header>
+          <h1 id="city"></h1>
+          <button id="move" class="link">Change address</button>
+        </header>
+  
+        <form id="ask">
+          <label for="request" class="sr-only">Ask for a change</label>
+          <input id="request" autocomplete="off" maxlength="1000" placeholder="Ask for a change, like “add gigs this weekend”">
+          <button>Ask</button>
+          <button type="button" id="undo" class="quiet">Undo</button>
+        </form>
+        <a class="credit" target="_blank" rel="noopener noreferrer">Photo credit</a>
+      </div>
       <div id="agent" role="status" hidden>
         <span id="agent-text"></span>
         <button id="stop" class="quiet" hidden>Stop</button>
@@ -49,8 +52,11 @@
 
     <template id="tile">
       <section class="tile">
-        <h2></h2>
-        <p class="reason"></p>
+        <div class="top">
+          <h2></h2>
+          <p class="reason"></p>
+          <a class="credit" target="_blank" rel="noopener noreferrer">Photo</a>
+        </div>
         <div class="body"></div>
         <footer>
           <a class="source" target="_blank" rel="noopener noreferrer"></a>

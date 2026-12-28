@@ -78,6 +78,20 @@ form { display: flex; gap: 8px; }
 header { display: flex; align-items: baseline; gap: 14px; margin-bottom: 14px; }
 #city { font-size: clamp(30px, 4.5vw, 46px); line-height: 1.1; letter-spacing: -0.02em; }
 
+/* Photos, darkened enough for white text on any of them. The accents show until one has loaded. */
+.photo {
+  position: relative;
+  color: #fff;
+  background:
+    linear-gradient(to top, rgb(0 0 0 / 0.78), rgb(0 0 0 / 0.42) 45%, rgb(0 0 0 / 0.08)),
+    var(--photo) center / cover,
+    linear-gradient(120deg, var(--accent), var(--accent-2));
+}
+.photo.photo :is(h1, h2, .reason, .link) { color: #fff; text-shadow: 0 1px 6px rgb(0 0 0 / 0.7); }
+.credit { display: none; position: absolute; top: 8px; right: 12px; color: #fff; font-size: 12px; text-shadow: 0 1px 4px #000; }
+.photo .credit { display: block; }
+#hero { padding: clamp(80px, 17vh, 190px) 20px 18px; border-radius: var(--radius); }
+
 /* Agent */
 #agent {
   display: flex;
@@ -101,7 +115,7 @@ header { display: flex; align-items: baseline; gap: 14px; margin-bottom: 14px; }
 /* Tiles */
 #tiles {
   --gap: 14px;
-  --row: 262px;
+  --row: 300px;
   --column: calc((100% - (var(--columns) - 1) * var(--gap)) / var(--columns));
   position: relative;
   height: calc(var(--rows) * (var(--row) + var(--gap)) - var(--gap));
@@ -135,7 +149,17 @@ header { display: flex; align-items: baseline; gap: 14px; margin-bottom: 14px; }
 .tile h2::before { content: ""; width: 10px; height: 10px; border-radius: min(var(--radius), 5px); background: var(--accent); }
 .tile:nth-child(3n + 2) h2::before { background: var(--accent-2); }
 .tile:nth-child(3n) h2::before { background: var(--accent-3); }
+.tile .top.photo {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  min-height: 110px;
+  margin: -16px -16px 0;
+  padding: 14px 16px 8px;
+  border-radius: calc(var(--radius) - 1px) calc(var(--radius) - 1px) 0 0;
+}
 .tile .reason { color: var(--muted); font-size: 13px; line-height: 1.3; margin-top: 2px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.tile .photo h2::before { display: none; }
 .tile .reason:empty { display: none; }
 .tile .body { flex: 1; min-height: 0; margin-top: 10px; overflow: hidden; }
 .tile iframe { display: block; width: 100%; height: 100%; border: 0; color-scheme: inherit; }
@@ -169,7 +193,7 @@ header { display: flex; align-items: baseline; gap: 14px; margin-bottom: 14px; }
 [data-edge]:hover::after, .resizing [data-edge]:active::after { opacity: 1; }
 #tiles > .resizing { z-index: 2; outline: 3px solid var(--accent); }
 /* Frames would swallow the mouse. They step aside while dragging, and already when it could start, so a quick pull works too. */
-[data-dragging] iframe, #tiles:has(:is([data-edge], h2, .reason, footer):hover) iframe { pointer-events: none; }
+[data-dragging] iframe, #tiles:has(:is([data-edge], .top, footer):hover) iframe { pointer-events: none; }
 @media (hover: none) { [data-edge] { display: none; } }
 .tile.arriving { animation: arrive 0.5s ease-out; }
 @keyframes arrive { from { opacity: 0; transform: translateY(14px); } }
@@ -178,7 +202,8 @@ header { display: flex; align-items: baseline; gap: 14px; margin-bottom: 14px; }
 
 /* New tiles are drawn here, at full size but out of sight, before they are shown. */
 #trial { position: fixed; top: 0; left: 0; opacity: 0; pointer-events: none; z-index: -1; }
-#trial .tile { width: 312px; height: 262px; }
+#trial .tile { width: 312px; height: 300px; }
+#trial .top { min-height: 94px; } /* as much as a photo takes */
 #trial .tile:is([data-size="wide"], [data-size="large"]) { width: 622px; }
-#trial .tile:is([data-size="tall"], [data-size="large"]) { height: 538px; }
+#trial .tile:is([data-size="tall"], [data-size="large"]) { height: 614px; }
 #agent button { white-space: nowrap; }

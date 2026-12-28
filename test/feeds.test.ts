@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { BUILT_IN_IDS, readBuiltIn } from "../src/built-in.ts";
-import { fillUrl, readFeed, readForAgent } from "../src/feeds.ts";
+import { fillUrl, readFeed, readForAgent, mentions } from "../src/feeds.ts";
 import { checkUrl } from "../src/fetcher.ts";
 
 const home = { label: "", city: "London", country: "United Kingdom", lat: 51.5, lon: -0.1, timezone: "Europe/London" };
@@ -25,4 +25,13 @@ test("every built-in tile has a page where its data can be checked", () => {
 
 test("unknown home: sources are refused", async () => {
   await assert.rejects(readFeed("home:secrets", home, 60), /Only https/);
+});
+
+test("tiles may only load photos whose address is in their data", () => {
+  const html = '<img src="https://a.example/1.jpg?w=1&amp;h=2">';
+  assert.ok(mentions(html, "https://a.example/1.jpg?w=1&h=2"));
+  assert.ok(mentions({ items: [{ photo: "https://a.example/2.jpg" }] }, "https://a.example/2.jpg"));
+  assert.ok(mentions('{"photo":"https:\\/\\/a.example\\/3.jpg"', "https://a.example/3.jpg"));
+  assert.ok(!mentions(html, "https://a.example/1.jpg?w=1&h=2&near=51.5,-0.1"));
+  assert.ok(!mentions(undefined, "https://a.example/1.jpg"));
 });

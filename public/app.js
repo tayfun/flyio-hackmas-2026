@@ -49,6 +49,7 @@ async function refreshBoard() {
     showScreen();
     if (!board.home) return applyLook(board.look);
     $("city").textContent = board.home.city;
+    showPicture($("hero"), board.picture, "city");
     showAgent(board.agent);
     if (!grid.isBusy) {
       applyLook(board.look);
@@ -106,8 +107,17 @@ function showTiles(tiles) {
       grid.connect(element);
     }
     const { element } = shown;
+    showPicture(element.querySelector(".top"), tile.picture, "tile");
     element.querySelector("[data-action=pin]").textContent = tile.pinned ? "Unpin" : "Pin";
   }
+}
+
+/** Puts the photo of a Wikipedia article behind an element, with a link to who took it. */
+function showPicture(element, article, use) {
+  const query = article && new URLSearchParams({ article, use });
+  element.classList.toggle("photo", Boolean(article));
+  element.style.setProperty("--photo", article ? `url("/picture?${query}")` : "none");
+  if (article) element.querySelector(".credit").href = `/picture/credit?${query}`;
 }
 
 function makeTile({ id, title, reason, size }) {

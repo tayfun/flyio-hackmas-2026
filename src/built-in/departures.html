@@ -4,7 +4,8 @@
   .stop + .stop { margin-top: 12px; }
   .stop h3 { text-decoration: underline; text-decoration-color: inherit; text-underline-offset: 3px; }
   .row { display: grid; grid-template-columns: minmax(44px, auto) 1fr auto; gap: 10px; align-items: baseline; padding: 3px 0; }
-  b { padding: 1px 7px; border-radius: 4px; color: var(--on-accent); background: var(--accent); text-align: center; font-size: 14px; }
+  b { padding: 2px 8px; border-radius: 5px; text-align: center; font-size: 14px; box-shadow: 0 0 0 1px var(--line); }
+  .row span:last-child { font-weight: 600; }
   h3, .row span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 </style>
 <div id="out"></div>
@@ -19,8 +20,11 @@
     if (!stops) return out.replaceChildren("No live transport source for this city yet.");
     if (!stops.length) return out.replaceChildren("Nothing is due within 500 m right now.");
     out.replaceChildren(...stops.map(({ name, url, metres, departures }) => {
-      const stop = make("a", "", make("h3", `${name}, ${metres} m`), ...departures.map(({ line, destination, minutes }) => {
-        const row = make("div", "", make("b", line), make("span", destination), make("span", minutes < 1 ? "due" : `${minutes} min`));
+      const stop = make("a", "", make("h3", `${name}, ${metres} m`), ...departures.map(({ line, colour, textColour, destination, minutes }) => {
+        const badge = make("b", line);
+        badge.style.background = colour;
+        badge.style.color = textColour;
+        const row = make("div", "", badge, make("span", destination), make("span", minutes < 1 ? "due" : `${minutes} min`));
         row.className = "row";
         return row;
       }));

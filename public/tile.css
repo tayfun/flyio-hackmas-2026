@@ -8,6 +8,7 @@ body {
   font-variant-numeric: tabular-nums;
 }
 button { font: inherit; }
+img[data-src] { object-fit: cover; background: var(--line); border-radius: min(var(--radius), 10px); }
 a { color: inherit; text-decoration-color: var(--muted); text-decoration-thickness: 1px; text-underline-offset: 3px; }
 a:hover { color: var(--accent); }
 a:focus-visible { outline: 2px solid var(--accent); }

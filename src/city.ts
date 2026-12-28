@@ -1,5 +1,7 @@
 // What we know about any address without the agent: weather, air, and nearby departures.
 
+import { textOn } from "./design.ts";
+
 export type Place = {
   label: string;
   city: string;
@@ -24,12 +26,20 @@ export type Weather = {
 
 export type Air = { usAqi: number; pm25: number; level: string };
 
-export type Departure = { line: string; destination: string; minutes: number };
+/** Line colours are the official ones, which people know from the map. */
+export type Departure = { line: string; colour: string; textColour: string; destination: string; minutes: number };
 export type Stop = { name: string; url: string; metres: number; mode: string; departures: Departure[] };
 
 const USER_AGENT = "life-dashboard/0.1";
 const NEARBY_METRES = 500;
 const MAX_STOPS = 3;
+const LONDON_BUS_RED = "#dc241f";
+const LONDON_LINES: Record<string, string> = {
+  bakerloo: "#b36305", central: "#e32017", circle: "#ffd300", district: "#00782a", "hammersmith-city": "#f3a9bb",
+  jubilee: "#a0a5a9", metropolitan: "#9b0056", northern: "#000000", piccadilly: "#003688", victoria: "#0098d4",
+  "waterloo-city": "#95cdba", elizabeth: "#6950a1", dlr: "#00a4a7", liberty: "#5d6061", lioness: "#faa61a",
+  mildmay: "#0077ad", suffragette: "#5bb972", weaver: "#823a62", windrush: "#ed1b00",
+};
 
 async function getJson(url: string): Promise<any> {
   const response = await fetch(url, {
@@ -140,11 +150,16 @@ async function getLondonDepartures({ lat, lon }: Home): Promise<Stop[]> {
           .filter((arrival: any) => !arrival.destinationName || !point.commonName.startsWith(arrival.destinationName))
           .sort((a: any, b: any) => a.timeToStation - b.timeToStation)
           .slice(0, 3)
-          .map((arrival: any) => ({
-            line: arrival.lineName,
-            destination: (arrival.destinationName ?? arrival.towards ?? "").replace(/ Underground Station$/, ""),
-            minutes: Math.floor(arrival.timeToStation / 60),
-          })),
+          .map((arrival: any): Departure => {
+            const colour = LONDON_LINES[arrival.lineId] ?? LONDON_BUS_RED;
+            return {
+              line: arrival.lineName,
+              colour,
+              textColour: textOn(colour),
+              destination: (arrival.destinationName ?? arrival.towards ?? "").replace(/ Underground Station$/, ""),
+              minutes: Math.floor(arrival.timeToStation / 60),
+            };
+          }),
       };
     }),
   );

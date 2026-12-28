@@ -27,7 +27,14 @@ export type Tile = {
   html: string;
 };
 
-export type Placement = { id: string; version: number; size: Size; pinned: boolean };
+export type Placement = {
+  id: string;
+  version: number;
+  size: Size;
+  pinned: boolean;
+  /** Wikipedia article whose photo is shown behind the title. */
+  picture?: string;
+};
 
 /** Where tiles are on the grid, in cells. */
 export type Places = Record<string, { x: number; y: number }>;
@@ -150,6 +157,12 @@ export class TileStore {
     const placement = this.#find(id);
     if (placement) Object.assign(placement, { version, size });
     else this.#board.tiles.push({ id, version, size, pinned: false });
+    this.#save();
+  }
+
+  setPicture(id: string, picture: string | undefined): void {
+    const placement = this.#find(id);
+    if (placement) placement.picture = picture;
     this.#save();
   }
 

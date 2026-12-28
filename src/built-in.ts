@@ -44,5 +44,11 @@ export function readBuiltIn(id: string): Tile {
 /** The built-in tiles that have something to show at this address. */
 export function builtInPlacements(home: Home): Placement[] {
   const useful = BUILT_IN.filter(({ tile }) => tile.id !== "departures" || hasDepartures(home));
-  return useful.map(({ size, tile }) => ({ id: tile.id, version: 0, size, pinned: false }));
+  return useful.map(({ size, tile }) => ({
+    id: tile.id,
+    version: 0,
+    size,
+    pinned: false,
+    ...(tile.id === "departures" && { picture: "New Routemaster" }), // London is the only city with departures
+  }));
 }

@@ -27,6 +27,8 @@ export type Design = {
   radius: number;
   day: Palette;
   night: Palette;
+  /** Wikipedia article whose photo is shown at the top. The city itself if there is none. */
+  picture?: string;
 };
 export type Theme = "day" | "night";
 
@@ -77,13 +79,18 @@ export function lookOf(design: Design = DEFAULT_DESIGN, theme: Theme): Look {
       "--accent": accent!,
       "--accent-2": accent2!,
       "--accent-3": accent3!,
-      "--on-accent": contrast("#ffffff", accent!) >= contrast("#000000", accent!) ? "#ffffff" : "#000000",
+      "--on-accent": textOn(accent!),
       ...Object.fromEntries(status),
       "--radius": `${Math.min(32, Math.max(0, Math.round(design.radius)))}px`,
       "--font": BODY_FONT,
       "--title-font": TITLE_FONTS[design.titleFont] ?? TITLE_FONTS.clean,
     },
   };
+}
+
+/** Black or white, whichever is easier to read on a colour. */
+export function textOn(colour: string): string {
+  return contrast("#ffffff", colour) >= contrast("#000000", colour) ? "#ffffff" : "#000000";
 }
 
 /** Moves a colour towards black or white until it stands out from every background. */

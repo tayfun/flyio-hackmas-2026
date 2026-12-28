@@ -74,6 +74,15 @@ export function isPrivate(sourceUrl: string): boolean {
   return Object.hasOwn(privateExamples, sourceUrl);
 }
 
+/**
+ * Whether an address appears in the data. Tiles may only load photos that do: any other address could have been
+ * put together by the tile to carry something out.
+ */
+export function mentions(data: unknown, url: string): boolean {
+  const text = typeof data === "string" ? data : JSON.stringify(data ?? null);
+  return text.replaceAll("&amp;", "&").replaceAll("\\/", "/").includes(url);
+}
+
 /** What the agent may see of a source. */
 export async function readForAgent(sourceUrl: string, home: Home): Promise<Fetched> {
   if (isPrivate(sourceUrl)) return { contentType: "application/json, an invented example", data: privateExamples[sourceUrl] };

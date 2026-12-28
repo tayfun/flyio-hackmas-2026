@@ -7,10 +7,12 @@ import { Agent } from "./agent.ts";
 import { BUILT_IN_IDS } from "./built-in.ts";
 import { findAddresses, getWeather, type Home } from "./city.ts";
 import { lookOf } from "./design.ts";
-import { fillUrl, isPrivate, readFeed, readWeather } from "./feeds.ts";
+import { fillUrl, isPrivate, mentions, readFeed, readWeather } from "./feeds.ts";
 import { FRAME_CSP, framedTile } from "./frame.ts";
 import { FIRST_BUILD } from "./prompt.ts";
 import { type Places, type Size, SIZES, TileStore } from "./tiles.ts";
+import { fetchImage } from "./fetcher.ts";
+import { findPicture } from "./pictures.ts";
 import { TrialRoom } from "./trial.ts";
 
 const PORT = Number(process.env.PORT ?? 8080);
@@ -49,6 +51,7 @@ async function getBoard() {
   return {
     home,
     look: lookOf(store.design, weather?.isDay === false ? "night" : "day"),
+    picture: store.design?.picture ?? home.city,
     tiles: store.placements.map(describe),
     places: store.places,
     needsBuild: needsBuild(),
@@ -147,6 +150,21 @@ async function handle(request: IncomingMessage, response: ServerResponse): Promi
     return send(response, 200, "text/html", framedTile(html, lookOf(store.design, query.theme === "day" ? "day" : "night")), FRAME_CSP);
   }
 
+  if (url.pathname === "/picture" || url.pathname === "/picture/credit") {
+    const picture = await findPicture(query.article ?? "", query.use === "city" ? "city" : "tile");
+    if (!picture) return sendJson(response, 404, { error: "There is no photo of that" });
+    if (url.pathname === "/picture") return sendImage(response, picture.imageUrl);
+    return void response.writeHead(302, { location: picture.creditPage, "referrer-policy": "no-referrer" }).end();
+  }
+  if (url.pathname === "/tile-image") {
+    const { sourceUrl, refreshSeconds } = store.read(query.id ?? "", Number(query.version));
+    const { data } = await readFeed(sourceUrl, requireHome(), refreshSeconds);
+    if (isPrivate(sourceUrl) || !query.url || !mentions(data, query.url)) {
+      return sendJson(response, 403, { error: "That photo isn't in the tile's data" });
+    }
+    return sendImage(response, query.url);
+  }
+
   const file = url.pathname === "/" ? "index.html" : url.pathname.slice(1);
   if (!PAGE_FILES.includes(file)) return sendJson(response, 404, { error: "Not found" });
   const content = await readFile(new URL(`../public/${file}`, import.meta.url), "utf8");
@@ -170,6 +188,17 @@ async function readBody(request: IncomingMessage): Promise<unknown> {
 
 function sendJson(response: ServerResponse, status: number, body: unknown): void {
   send(response, status, "application/json", JSON.stringify(body), "default-src 'none'");
+}
+
+async function sendImage(response: ServerResponse, url: string): Promise<void> {
+  const { contentType, body } = await fetchImage(url);
+  response.writeHead(200, {
+    "content-type": contentType,
+    "content-security-policy": "default-src 'none'",
+    "x-content-type-options": "nosniff",
+    "cache-control": "private, max-age=86400",
+  });
+  response.end(body);
 }
 
 function send(response: ServerResponse, status: number, type: string, body: string, csp: string): void {

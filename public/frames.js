@@ -26,12 +26,21 @@ export function fillFrame(container, tile, theme, { onData, onProblem, onDrawn =
     }
   };
 
+  const sendPhoto = async (url) => {
+    const response = await fetch(`/tile-image?${new URLSearchParams({ id, version, url })}`);
+    if (!response.ok) return; // its place stays empty
+    const reader = new FileReader();
+    reader.onload = () => frame.contentWindow?.postMessage({ dash: true, photo: url, src: reader.result }, "*");
+    reader.readAsDataURL(await response.blob());
+  };
+
   const listen = ({ source, data: message }) => {
     if (!frame.isConnected) return removeEventListener("message", listen);
     if (source !== frame.contentWindow || !message?.dash) return;
     if (message.kind === "ready") void refresh();
     if (message.kind === "problem") onProblem(String(message.text));
     if (message.kind === "drawn") onDrawn(message);
+    if (message.kind === "photo") void sendPhoto(String(message.url));
     // Only the tile the person just clicked in has the focus.
     if (message.kind === "open" && document.activeElement === frame && mayOpen(message.url, tile, data)) {
       open(message.url, "_blank", "noopener,noreferrer");

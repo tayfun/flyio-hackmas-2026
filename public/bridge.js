@@ -33,13 +33,30 @@
     }, 300);
   };
 
+  // Photos come through the page, which only passes on the ones in the tile's data.
+  const photos = new Map(); // address -> data: URL, or "" while it loads
+  const showPhotos = () => {
+    for (const image of document.querySelectorAll("img[data-src]")) {
+      const url = image.dataset.src;
+      if (!photos.has(url)) {
+        photos.set(url, "");
+        post({ kind: "photo", url });
+      } else if (photos.get(url) && image.src !== photos.get(url)) image.src = photos.get(url);
+    }
+  };
+  new MutationObserver(showPhotos).observe(document, { childList: true, subtree: true, attributeFilter: ["data-src"] });
+
   addEventListener("error", (event) => fail(event.error ?? event.message));
   addEventListener("unhandledrejection", (event) => fail(event.reason));
   addEventListener("securitypolicyviolation", (event) =>
-    fail(`Tiles have no internet access. Blocked: ${event.violatedDirective} ${event.blockedURI}`),
+    fail(`Tiles have no internet access. For photos set data-src, not src. Blocked: ${event.violatedDirective} ${event.blockedURI}`),
   );
   addEventListener("message", (event) => {
     if (event.source !== parent || !event.data?.dash) return;
+    if (event.data.photo) {
+      photos.set(event.data.photo, event.data.src);
+      return showPhotos();
+    }
     latest = event.data;
     deliver();
   });

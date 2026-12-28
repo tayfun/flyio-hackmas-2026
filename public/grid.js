@@ -4,8 +4,8 @@
 import { onDrag } from "./drag.js";
 import { bottomOf, layOut, moveBox, nextSize, resizeBox } from "./layout.js";
 
-const GAP = 14; // the same as --gap in style.css
-const ROW = 262 + GAP;
+const GAP = 14;
+const ROW = 300 + GAP; // --row and --gap in style.css
 const MIN_COLUMN = 290;
 const SCROLL_ZONE = 70; // pixels from the top or bottom of the window
 
