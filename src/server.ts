@@ -3,6 +3,7 @@
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import { readFile } from "node:fs/promises";
 import { extname } from "node:path";
+import { setTimeout as wait } from "node:timers/promises";
 import { Agent } from "./agent.ts";
 import { BUILT_IN_IDS } from "./built-in.ts";
 import { findAddresses, getTimezone, type Home } from "./city.ts";
@@ -20,10 +21,11 @@ import { TrialRoom } from "./trial.ts";
 
 const PORT = Number(process.env.PORT ?? 8080);
 const HOST = process.env.HOST ?? "127.0.0.1";
+const WEATHER_WAIT_MS = 800;
 const MAX_BODY_BYTES = 20_000;
 const PAGE_CSP = "default-src 'self'; img-src 'self' data:; frame-src 'self'; frame-ancestors 'self'; base-uri 'none'; form-action 'self'";
 const FILE_TYPES: Record<string, string> = { ".html": "text/html", ".css": "text/css", ".js": "text/javascript", ".svg": "image/svg+xml", ".png": "image/png" };
-const PAGE_FILES = ["index.html", "alerts.js", "app.js", "drag.js", "frames.js", "grid.js", "icon.svg", "layout.js", "listen.js", "og.png", "reveal.js", "style.css", "voice.js"];
+const PAGE_FILES = ["index.html", "alerts.js", "app.js", "drag.js", "early.js", "frames.js", "grid.js", "icon.svg", "layout.js", "listen.js", "og.png", "reveal.js", "style.css", "voice.js"];
 
 const store = new TileStore(process.env.DATA_DIR ?? "data");
 const trials = new TrialRoom();
@@ -41,6 +43,14 @@ function needsBuild(): boolean {
   return store.placements.every(({ id }) => BUILT_IN_IDS.includes(id));
 }
 
+/** Only sets the colours, so it's not worth waiting for a slow weather service. The clock is close enough until it answers. */
+async function isDay(home: Home): Promise<boolean> {
+  const hour = Number(new Date().toLocaleString("en-GB", { timeZone: home.timezone, hour: "2-digit", hourCycle: "h23" }));
+  const byClock = hour >= 7 && hour < 19;
+  const byWeather = readWeather(home).then((weather) => weather.isDay, () => byClock);
+  return Promise.race([byWeather, wait(WEATHER_WAIT_MS, byClock)]);
+}
+
 /** Everything the page shows, apart from the data in the tiles. */
 async function getBoard() {
   const { home } = store;
@@ -50,11 +60,10 @@ async function getBoard() {
     return { ...tile, ...shown, sourcePage: fillUrl(sourcePage, home), isPrivate: isPrivate(sourceUrl), isList: sourceUrl === LIST_SOURCE };
   };
   const trial = trials.current;
-  const weather = await readWeather(home).catch(() => undefined); // only sets the colours
   return {
     home,
     homes: store.homes,
-    look: lookOf(store.design, weather?.isDay === false ? "night" : "day"),
+    look: lookOf(store.design, (await isDay(home)) ? "day" : "night"),
     picture: store.design?.picture ?? home.city,
     tiles: store.placements.map(describe),
     places: store.places,

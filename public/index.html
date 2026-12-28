@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-loading>
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -14,10 +14,25 @@
     <meta property="og:image:alt" content="Life Happens, with tiles for weather, air quality and the next departures in London">
     <meta name="twitter:card" content="summary_large_image">
     <link rel="icon" type="image/svg+xml" href="icon.svg">
+    <script src="early.js"></script>
     <link rel="stylesheet" href="style.css">
     <script type="module" src="app.js"></script>
   </head>
   <body>
+    <!-- Shown instead of the rest while <html> has data-loading -->
+    <div id="skeleton">
+      <div class="hero"><h1 id="skeleton-city"></h1><i class="bar"></i></div>
+      <p id="loading-text" role="status">Loading…</p>
+      <div class="tiles">
+        <div class="tile"><i class="bar"></i><div class="body loading"></div></div>
+        <div class="tile"><i class="bar"></i><div class="body loading"></div></div>
+        <div class="tile"><i class="bar"></i><div class="body loading"></div></div>
+        <div class="tile"><i class="bar"></i><div class="body loading"></div></div>
+        <div class="tile"><i class="bar"></i><div class="body loading"></div></div>
+        <div class="tile"><i class="bar"></i><div class="body loading"></div></div>
+      </div>
+    </div>
+
     <main id="setup" hidden>
       <button id="close-setup" class="quiet" aria-label="Back to your dashboard" title="Back to your dashboard (Esc)" hidden>✕</button>
       <h1 id="setup-title">Where do you live?</h1>

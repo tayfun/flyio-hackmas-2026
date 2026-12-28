@@ -9,6 +9,7 @@ import { connectVoice } from "./voice.js";
 
 const BUSY_POLL_MS = 500;
 const IDLE_POLL_MS = 60_000;
+const RETRY_MS = 5_000;
 
 const $ = (id) => document.getElementById(id);
 const shownTiles = new Map(); // id -> { element, version, refresh }
@@ -68,6 +69,7 @@ async function refreshBoard() {
     const latest = await call("/api/board");
     if (turn !== refreshes) return; // a newer answer is on its way
     board = latest;
+    delete document.documentElement.dataset.loading;
     showScreen();
     if (!board.home) return applyLook(board.look);
     $("city").textContent = board.home.city;
@@ -88,9 +90,29 @@ async function refreshBoard() {
     $("undo").disabled = !board.canUndo || board.agent.busy;
     if (board.trial) void tryTile(board.trial, makeTile(board.trial), board.look.theme, call);
   } catch (error) {
-    showMessage(`Can't reach the dashboard: ${error.message}`);
+    const problem = `Can't reach the dashboard: ${error.message}`;
+    showMessage(problem);
+    $("loading-text").textContent = `${problem}. Trying again…`;
   }
-  if (!document.hidden) boardTimer = setTimeout(refreshBoard, board?.agent?.busy ? BUSY_POLL_MS : IDLE_POLL_MS);
+  const isLoading = "loading" in document.documentElement.dataset;
+  if (!document.hidden) boardTimer = setTimeout(refreshBoard, isLoading ? RETRY_MS : board?.agent?.busy ? BUSY_POLL_MS : IDLE_POLL_MS);
+}
+
+/** Shows the skeleton until the board of the new city is here. `request` is what changes the city. */
+async function loadCity(name, request) {
+  clearTimeout(boardTimer);
+  refreshes++; // an answer that's still on its way is about the old city
+  $("skeleton-city").textContent = name;
+  $("loading-text").textContent = `Loading ${name || "your dashboard"}…`;
+  document.documentElement.dataset.loading = "";
+  let problem;
+  try {
+    await request?.();
+  } catch (error) {
+    problem = error.message;
+  }
+  await refreshBoard();
+  if (problem) showMessage(problem);
 }
 
 /** The address search until there is a home, and while it's being changed. Otherwise the dashboard. */
@@ -130,12 +152,16 @@ function showCities() {
     const time = new Date().toLocaleTimeString("en-GB", { timeZone: one.timezone, hour: "2-digit", minute: "2-digit" });
     const open = button(`${one.city}, ${time}`, () => {
       $("cities").hidePopover();
-      if (!isCurrent) void change("/api/city/open", { label: one.label });
+      if (!isCurrent) void loadCity(one.city, () => call("/api/city/open", { label: one.label }));
     }, line("b", one.city), line("time", time), line("small", one.label));
     if (isCurrent) open.ariaCurrent = "true";
     const element = document.createElement("li");
     element.append(open);
-    if (homes.length > 1) element.append(button(`Remove ${one.city}`, () => change("/api/city/remove", { label: one.label }), "✕"));
+    if (homes.length > 1) element.append(button(`Remove ${one.city}`, () => {
+      const remove = () => call("/api/city/remove", { label: one.label });
+      if (isCurrent) void loadCity(homes.find(({ label }) => label !== one.label).city, remove);
+      else void change("/api/city/remove", { label: one.label });
+    }, "✕"));
     return element;
   };
   // Only when something changed, so a button doesn't go away under the mouse.
@@ -231,7 +257,10 @@ function connectTile(element, tile) {
   const source = element.querySelector(".source");
   source.href = tile.sourcePage;
   source.hidden = !tile.sourceName;
-  const refresh = fillFrame(element.querySelector(".body"), tile, board.look.theme, {
+  const body = element.querySelector(".body");
+  body.classList.add("loading");
+  const refresh = fillFrame(body, tile, board.look.theme, {
+    onDrawn: () => body.classList.remove("loading"),
     onData: ({ fetchedAt, stale }) => {
       if (!tile.sourceName) return;
       const time = timeHere(new Date(fetchedAt));
@@ -239,6 +268,7 @@ function connectTile(element, tile) {
       source.title = `Check this at ${source.host}`;
     },
     onProblem: () => {
+      body.classList.remove("loading");
       source.textContent = "Not working right now";
     },
     onSetDone: (id, isDone) => void changeItem(id, isDone ? "done" : "not done"),
@@ -271,10 +301,10 @@ function applyLook(look) {
   const key = JSON.stringify(look);
   if (key === shownLook) return;
   shownLook = key;
-  const { dataset, style } = document.documentElement;
-  dataset.pattern = look.pattern;
-  dataset.panels = look.panels;
-  for (const [name, value] of Object.entries(look.variables)) style.setProperty(name, value);
+  globalThis.drawLook(look);
+  try {
+    localStorage.setItem("look", key); // for early.js
+  } catch {} // storage may be switched off
   // Frames get their colours when they load, so draw them again.
   clearTiles();
 }
@@ -311,7 +341,8 @@ async function chooseHome(home) {
   try {
     await call("/api/home", home);
     closeSetup();
-    await refreshBoard();
+    await loadCity(home.city);
+    $("city").focus();
   } catch (error) {
     $("find-message").textContent = error.message;
   }
