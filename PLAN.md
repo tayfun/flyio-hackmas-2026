@@ -4,7 +4,7 @@ Enter an address and a personal agent builds a dashboard for that city: time, we
 
 You can change anything by asking. The agent writes new tiles while you watch.
 
-**Status, 28 Dec 2026:** the app works locally for London and Delhi. Nothing has run on a Sprite or used a real connector yet. Facts are marked **[tested]**, **[docs]** (read, not tried) or **[open]**.
+**Status, 28 Dec 2026:** the app works locally for London and Delhi. It also runs on the Sprite `life-dashboard`, but no connector is set up there, so the agent can't build tiles there yet. Facts are marked **[tested]**, **[docs]** (read, not tried) or **[open]**.
 
 ## 1. Hackathon constraints
 
@@ -151,7 +151,9 @@ A Sprite network policy is a useful extra layer, but can't be the main one: an "
 - **Automations** can wake it on a schedule: a morning refresh before you get up.
 - **Free plan:** up to 3 Sprites. $1 of credit to start, then $5 of usage a month once a card is added.
 
-All [docs]. Nothing has run on a Sprite yet.
+- **Google Workspace isn't offered to every organisation yet.** On 28 Dec it was missing from the 136 connectors ours can add. Fly says availability varies during rollout. This is the biggest risk to the calendar.
+
+[tested] so far: a private Sprite, the `http` service, and connector lookup. The rest is [docs].
 
 ## 7. Data sources
 
@@ -160,7 +162,7 @@ All [docs]. Nothing has run on a Sprite yet.
 | Weather, snow | Open-Meteo | [tested] London, Zermatt |
 | Air quality | Open-Meteo Air Quality | [tested] US AQI: London 25, Venice 151, Delhi 223 |
 | London stops, live buses, line status, roads | TfL, no key (50 requests a minute; 500 with a free key) | [tested] |
-| London Tube arrivals | TfL | [open] Few results at 01:00 when the Tube is mostly shut. Recheck in the daytime |
+| London Tube arrivals | TfL | [tested] In the daytime. Nearly empty at 01:00, when the Tube is mostly shut |
 | National Rail | Rail Data Marketplace (free account) | [open] TfL arrivals returned none |
 | Transport elsewhere | Transitous | [open] Needs a contact address in requests, open-source and non-commercial use, and credit |
 | Calendar | Google Calendar MCP `list_events`, through the connector | [open] |
@@ -227,7 +229,7 @@ Add something heavier only when one of these stops being enough.
 
 ## 9. What Tayfun needs to do
 
-1. Create a Fly.io account and Sprite, or confirm which to use.
+1. ~~Create a Fly.io account and Sprite.~~ Done: `life-dashboard`.
 2. Create a Google account for the demo with invented events.
 3. Set up the [Google Workspace connector](https://fly.io/sprites/ecosystem/) with that account, and grant the Sprite access. Only the account that created the Google client can connect, so judges can't link their own.
 4. Add the Anthropic connector. It needs an API key, and usage is billed to that Anthropic account.

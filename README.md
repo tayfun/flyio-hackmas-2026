@@ -31,10 +31,26 @@ Then open http://localhost:8080.
 | `HOST`, `PORT` | Where to listen. **There is no login, so only listen publicly behind a private Sprite URL** | `127.0.0.1`, `8080` |
 | `DATA_DIR` | Where tiles and preferences are saved | `data` |
 
-On a Sprite, the `anthropic` connector is used automatically, and `exa` adds web search. Elsewhere, the model uses the logins you already have in Pi. To run it there as a service (not tried on a real Sprite yet):
+On a Sprite, the `anthropic` connector is used automatically, and `exa` adds web search. Elsewhere, the model uses the logins you already have in Pi.
+
+## Put it on a Sprite
+
+Create it once. The URL is private: only signed-in admins of your Fly organisation can open it.
 
 ```bash
-sprite-env service register http --port 8080 --restart always -- env HOST=0.0.0.0 npm start
+fly sprites create life-dashboard --skip-console
+```
+
+Copy the committed code over. Run this again to update; saved tiles and preferences are kept.
+
+```bash
+git archive HEAD | fly sprites exec -s life-dashboard --stdin -- bash -lc 'mkdir -p ~/app && tar x -C ~/app && cd ~/app && npm ci --omit=dev'
+```
+
+Start it as a service. After an update, use `fly sprites services restart -s life-dashboard http` instead.
+
+```bash
+fly sprites services register life-dashboard http --port 8080 --cwd /home/sprite/app --env HOST=0.0.0.0 -- npm start
 ```
 
 ```bash
