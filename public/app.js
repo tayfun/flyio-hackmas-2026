@@ -1,6 +1,7 @@
 // The page: runs the tiles in sealed frames, shows what the agent is doing, and sends requests.
 
 import { fillFrame, tryTile } from "./frames.js";
+import { makeMovable, withMoved } from "./move.js";
 import { makeResizable, setSize } from "./resize.js";
 
 const BUSY_POLL_MS = 500;
@@ -134,6 +135,11 @@ function connectTile(element, tile) {
     await change("/api/tile", { id: tile.id, action: "resize", size });
     element.classList.remove("resizing");
     showTiles(board.tiles); // puts the old size back if it couldn't be saved
+  });
+  makeMovable(element, async (target) => {
+    showTiles(withMoved(board.tiles, tile.id, target)); // at once, without waiting for the server
+    await change("/api/tile", { id: tile.id, action: "move", target });
+    showTiles(board.tiles); // puts it back if it couldn't be saved
   });
   return refresh;
 }

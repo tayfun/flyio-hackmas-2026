@@ -150,6 +150,16 @@ export class TileStore {
     this.#save();
   }
 
+  /** Puts a tile in the place of another one. The ones between shift along. */
+  move(id: string, targetId: string): void {
+    const { tiles } = this.#board;
+    const from = tiles.findIndex((tile) => tile.id === id);
+    const to = tiles.findIndex((tile) => tile.id === targetId);
+    if (from < 0 || to < 0) throw new Error("No such tile");
+    tiles.splice(to, 0, ...tiles.splice(from, 1));
+    this.#save();
+  }
+
   /** Puts the named tiles first, in that order. The rest keep theirs. */
   reorder(ids: string[]): void {
     const rank = (id: string) => (ids.includes(id) ? ids.indexOf(id) : ids.length);

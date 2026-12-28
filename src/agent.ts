@@ -231,7 +231,10 @@ export class Agent {
         for (const id of remove) this.#store.remove(id);
         for (const { id, version, size } of restorable) if (restore.includes(id)) this.#store.show(id, version, size);
         for (const { id, size } of resize) this.#store.resize(id, size);
-        if (order) this.#store.reorder(askedByUser ? order : [...BUILT_IN_IDS, ...order]);
+        // Unasked, the built-in tiles stay first, and an order that a person has arranged stays as it is.
+        const isArranged = this.#store.placements.some(({ pinned }) => pinned);
+        if (order && askedByUser) this.#store.reorder(order);
+        else if (order && !isArranged) this.#store.reorder([...BUILT_IN_IDS, ...order]);
         if (preferences) this.#store.setPreferences(preferences);
         return reply("Done");
       },

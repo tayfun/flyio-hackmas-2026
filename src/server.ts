@@ -18,7 +18,7 @@ const HOST = process.env.HOST ?? "127.0.0.1";
 const MAX_BODY_BYTES = 20_000;
 const PAGE_CSP = "default-src 'self'; img-src 'self' data:; frame-src 'self'; frame-ancestors 'self'; base-uri 'none'; form-action 'self'";
 const FILE_TYPES: Record<string, string> = { ".html": "text/html", ".css": "text/css", ".js": "text/javascript" };
-const PAGE_FILES = ["index.html", "app.js", "frames.js", "resize.js", "style.css"];
+const PAGE_FILES = ["index.html", "app.js", "drag.js", "frames.js", "move.js", "resize.js", "style.css"];
 
 const store = new TileStore(process.env.DATA_DIR ?? "data");
 const trials = new TrialRoom();
@@ -71,7 +71,7 @@ async function getTileData(id: string, version: number) {
   return { data, fetchedAt, stale };
 }
 
-function changeTile({ id, action, size }: { id: string; action: string; size?: Size }): void {
+function changeTile({ id, action, size, target }: { id: string; action: string; size?: Size; target?: string }): void {
   const placement = store.placements.find((tile) => tile.id === id);
   if (!placement) throw new UserError("That tile is no longer there");
   store.checkpoint();
@@ -81,6 +81,9 @@ function changeTile({ id, action, size }: { id: string; action: string; size?: S
     store.setPreferences([...store.preferences, `Don't show "${title}"`]);
   } else if (action === "resize" && (size === "small" || size === "wide" || size === "tall")) {
     store.resize(id, size);
+    store.pin(id, true);
+  } else if (action === "move" && target && store.placements.some((tile) => tile.id === target)) {
+    store.move(id, target);
     store.pin(id, true);
   } else if (action === "pin") {
     store.pin(id, !placement.pinned);

@@ -58,7 +58,7 @@ They are ordinary tiles, saved as version 0 in `src/built-in/`, so removing, res
 
 ### Customising
 - Ask in plain words: "bigger buses", "add gigs this weekend", "never show football".
-- Remove, resize and pin work without the agent.
+- Remove, move, resize and pin work without the agent.
 - **User choices always beat agent choices**, and are saved as preferences the agent reads.
 - Every tile version is kept, so undo is instant.
 
@@ -231,6 +231,8 @@ mock/
 public/
   index.html, app.js, style.css
   frames.js      draws tiles and runs trials
+  drag.js        follows the mouse during a drag
+  move.js        dragging a tile by its title to another place
   resize.js      dragging a tile's edge, snapping to the sizes that exist
   tile.css, bridge.js   placed inside each agent tile
 data/            plain files, not in git
