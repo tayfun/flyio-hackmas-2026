@@ -65,6 +65,13 @@ export async function findAddresses(query: string): Promise<Place[]> {
   return places.filter((place, index) => places.findIndex(({ label }) => label === place.label) === index);
 }
 
+/** Asks two servers and takes the first answer, because a new city can't be added without it. */
+export async function getTimezone({ lat, lon }: Place): Promise<string> {
+  const servers = ["https://api.open-meteo.com/v1/forecast", "https://air-quality-api.open-meteo.com/v1/air-quality"];
+  const answers = servers.map((server) => getJson(`${server}?latitude=${lat}&longitude=${lon}&timezone=auto`));
+  return (await Promise.any(answers)).timezone;
+}
+
 export async function getWeather({ lat, lon }: Place): Promise<Weather> {
   const { timezone, current, daily } = await getJson(
     `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&timezone=auto&forecast_days=1` +

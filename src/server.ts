@@ -5,7 +5,7 @@ import { readFile } from "node:fs/promises";
 import { extname } from "node:path";
 import { Agent } from "./agent.ts";
 import { BUILT_IN_IDS } from "./built-in.ts";
-import { findAddresses, getWeather, type Home } from "./city.ts";
+import { findAddresses, getTimezone, type Home } from "./city.ts";
 import { lookOf } from "./design.ts";
 import { fillUrl, isPrivate, mentions, readFeed, readWeather } from "./feeds.ts";
 import { FRAME_CSP, framedTile } from "./frame.ts";
@@ -124,7 +124,9 @@ const postRoutes: Record<string, Handler> = {
       throw new UserError("That isn't an address");
     }
     const place = { label, city, country, lat, lon };
-    const { timezone } = await getWeather(place);
+    const timezone = await getTimezone(place).catch(() => {
+      throw new UserError("Couldn't look up the time there. Try again in a moment");
+    });
     openCity({ ...place, timezone });
     if (needsBuild()) await startAgent(FIRST_BUILD, false);
   },
