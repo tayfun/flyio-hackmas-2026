@@ -5,6 +5,17 @@
   const post = (message) => parent.postMessage({ dash: true, ...message }, "*");
   const fail = (error) => post({ kind: "problem", text: String(error?.stack ?? error).slice(0, 1000) });
 
+  /** How far the content reaches, including parts the tile itself hides. */
+  const contentSize = () => {
+    let { scrollWidth: width, scrollHeight: height } = document.documentElement;
+    for (const element of document.body.querySelectorAll("*")) {
+      const { right, bottom } = element.getBoundingClientRect();
+      width = Math.max(width, Math.ceil(right));
+      height = Math.max(height, Math.ceil(bottom));
+    }
+    return [width, height];
+  };
+
   const deliver = () => {
     if (!draw || !latest) return;
     try {
@@ -13,11 +24,10 @@
       return fail(error);
     }
     setTimeout(() => {
-      const { scrollWidth, scrollHeight } = document.documentElement;
       post({
         kind: "drawn",
         text: document.body.innerText.trim().slice(0, 600),
-        content: [scrollWidth, scrollHeight],
+        content: contentSize(),
         visible: [innerWidth, innerHeight],
       });
     }, 300);

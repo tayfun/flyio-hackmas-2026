@@ -46,7 +46,7 @@ async function refreshBoard() {
     $("city").textContent = board.home.city;
     showAgent(board.agent);
     showTiles(board.tiles);
-    $("undo").disabled = !board.canUndo;
+    $("undo").disabled = !board.canUndo || board.agent.busy;
     if (board.trial) void tryTile(board.trial, makeTile(board.trial), document.documentElement.dataset.theme, call);
   } catch (error) {
     showMessage(`Can't reach the dashboard: ${error.message}`);

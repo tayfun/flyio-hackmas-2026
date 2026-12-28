@@ -42,6 +42,7 @@ export async function tryTile(tile, element, theme, call) {
   if (tile.key === current) return;
   current = tile.key;
   const stage = document.getElementById("trial");
+  await call("/api/trial/start", { key: tile.key });
   stage.replaceChildren(element);
 
   const report = await new Promise((resolve) => {
@@ -53,7 +54,7 @@ export async function tryTile(tile, element, theme, call) {
     });
   });
   stage.replaceChildren();
-  await call("/api/trial", { key: tile.key, ...report });
+  await call("/api/trial/report", { key: tile.key, ...report });
 }
 
 function findProblem({ text, content, visible }) {

@@ -37,7 +37,7 @@ function getBoard() {
     const { html, sourceUrl, ...tile } = store.read(shown.id, shown.version);
     return { ...tile, ...shown };
   };
-  const trial = trials.take();
+  const trial = trials.current;
   return {
     home: store.home,
     tiles: store.placements.map(describe),
@@ -128,7 +128,8 @@ const postRoutes: Record<string, Handler> = {
   "/api/stop": () => agent.stop(),
   "/api/tile": changeTile,
   "/api/undo": () => store.undo(),
-  "/api/trial": ({ key, problem, text }) => trials.report(key, { problem, text }),
+  "/api/trial/start": ({ key }) => trials.start(key),
+  "/api/trial/report": ({ key, problem, text }) => trials.report(key, { problem, text }),
 };
 
 async function handle(request: IncomingMessage, response: ServerResponse): Promise<void> {
