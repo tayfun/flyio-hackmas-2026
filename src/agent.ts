@@ -22,6 +22,7 @@ const DEFAULT_MODEL = "anthropic/claude-sonnet-5-6";
 const RUN_LIMIT_MINUTES = 10;
 const MAX_TRIES_PER_TILE = 3;
 const SAMPLE_CHARACTERS = 6_000;
+const THINKING = "Thinking and writing";
 
 type Session = Awaited<ReturnType<typeof createAgentSession>>["session"];
 type Task = { home: Home; facts: CityFacts; request: string; askedByUser: boolean };
@@ -57,7 +58,7 @@ export class Agent {
   /** Works on one task until done. Problems end up in the reply, where the user can see them. */
   async run(task: Task): Promise<void> {
     if (this.#status) throw new Error("The agent is already working");
-    this.#status = "Thinking";
+    this.#status = THINKING;
     this.#reply = "";
     this.#store.checkpoint();
     let timer: NodeJS.Timeout | undefined;
@@ -65,6 +66,9 @@ export class Agent {
       await keepAwake(RUN_LIMIT_MINUTES + 5);
       const session = await this.#createSession(task);
       this.#session = session;
+      session.subscribe((event) => {
+        if (event.type === "tool_execution_end") this.#status = THINKING;
+      });
       timer = setTimeout(() => void session.abort(), RUN_LIMIT_MINUTES * 60_000);
       await session.prompt(`${this.#describe(task)}\n\n${task.request}`);
       this.#reply = findError(session) ?? session.getLastAssistantText() ?? "";
@@ -103,7 +107,7 @@ export class Agent {
 
     const { session } = await createAgentSession({
       cwd, agentDir, settingsManager, resourceLoader, modelRuntime, model,
-      thinkingLevel: "medium",
+      thinkingLevel: "low",
       noTools: "builtin",
       customTools: await this.#createTools(task),
       sessionManager: SessionManager.inMemory(cwd),

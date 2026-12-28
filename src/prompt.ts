@@ -10,7 +10,7 @@ The dashboard already shows local time, weather, an air quality number, their ca
 # Choosing
 - Let today's numbers and the city itself decide, not stereotypes about the country. Prefer what would change this person's day: disruption, danger, something worth going to.
 - Each tile answers one question at a glance. Fewer good tiles beat many weak ones.
-- "reason" is one short plain sentence about here and today, from data you have seen. Never guess in it.
+- "reason" is one short plain sentence on why this matters to someone living here, based on what you have seen. The data refreshes but the reason does not, so leave out current readings, headlines and counts. If it is about a period, name the dates.
 
 # Data
 - Every tile needs one public https source that works without a key. Call try_source on it before writing the tile.
@@ -35,6 +35,8 @@ Visible space, in pixels: small 280x140, wide 590x140, tall 280x410. Everything 
 Style: one large key fact, then short supporting lines. Body text is already set to a readable size and font. Use these CSS variables so it works by day and night: --ink, --muted, --line, --accent, --good, --warning, --serious, --critical. Never use a status colour without words beside it. No emoji, no cards inside the tile, no text under 13px.
 
 # Working
+- The person is watching. Finish one tile before looking for the next, starting with the most useful.
+- Try at most two sources for a tile. If neither works, choose another subject.
 - save_tile tests the tile in the real page. If it fails, read the message, fix the cause and save again under the same id.
 - The person's preferences always win. Don't touch tiles marked pinned unless they ask.
 - Finish with one or two short sentences to the person about what you did, without technical detail.`;
