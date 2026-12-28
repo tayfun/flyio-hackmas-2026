@@ -18,7 +18,7 @@ import { allowSleep, findGateway, keepAwake } from "./sprite.ts";
 import { isTileId, type TileStore } from "./tiles.ts";
 import type { TrialRoom } from "./trial.ts";
 
-const DEFAULT_MODEL = "openrouter/prime-intellect/intellect-4:free";
+const DEFAULT_MODEL = "anthropic/claude-opus-5-6";
 const RUN_LIMIT_MINUTES = 10;
 const MAX_TRIES_PER_TILE = 3;
 // Plenty for a tile. Some models allow far more, which could use up an account's rate limit.
@@ -99,7 +99,7 @@ export class Agent {
     const { modelRuntime, model } = await connectModel();
     const cwd = process.cwd();
     const agentDir = getAgentDir();
-    // Free models are often busy, so keep trying for about a minute.
+    // Models can be busy, so keep trying for about a minute.
     const settingsManager = SettingsManager.inMemory({ retry: { enabled: true, maxRetries: 5 } });
     // Nothing from this machine's own Pi setup should change how the agent behaves.
     const resourceLoader = new DefaultResourceLoader({
@@ -232,16 +232,16 @@ export class Agent {
   }
 }
 
-/** Uses the OpenRouter connector on a Sprite. Elsewhere, the logins Pi already has. */
+/** Uses the Anthropic connector on a Sprite. Elsewhere, the logins Pi already has. */
 async function connectModel() {
   const [provider, ...rest] = (process.env.MODEL ?? DEFAULT_MODEL).split("/");
   const id = rest.join("/");
   const modelRuntime = await ModelRuntime.create();
-  const gateway = provider === "openrouter" ? await findGateway("openrouter") : undefined;
+  const gateway = provider === "anthropic" ? await findGateway("anthropic") : undefined;
   if (gateway) {
-    modelRuntime.registerProvider("openrouter", { baseUrl: `${gateway}/v1` });
+    modelRuntime.registerProvider("anthropic", { baseUrl: gateway });
     // Pi insists on a key. The gateway adds the real one.
-    await modelRuntime.setRuntimeApiKey("openrouter", "sprites-gateway");
+    await modelRuntime.setRuntimeApiKey("anthropic", "sprites-gateway");
   }
   const model = modelRuntime.getModel(provider!, id);
   if (!model) throw new Error(`There is no model called ${provider}/${id}`);
