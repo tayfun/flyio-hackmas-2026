@@ -54,13 +54,21 @@ They are ordinary tiles, saved as version 0 in `src/built-in/`, so removing, res
 2. **Rank.** Choose up to 5 tiles. Each has a size and a one-line reason the user can read, such as "Hour-by-hour pollution levels help with timing outdoor plans". It must stay true as the data refreshes.
 3. **Build.** Declare a data source and write one HTML file.
 4. **Test.** The server fetches the data, then the tile runs in the open page.
-5. **Repair.** Failures go back to Pi, at most 3 tries. A tile that still fails is dropped and never shown.
+5. **Repair.** Failures go back to Pi, at most 2 tries. A tile that still fails is dropped and never shown.
 
 ### Customising
 - Ask in plain words: "bigger buses", "add gigs this weekend", "never show football".
 - Remove, resize and pin work without the agent.
 - **User choices always beat agent choices**, and are saved as preferences the agent reads.
 - Every tile version is kept, so undo is instant.
+
+### Design
+The agent picks a design as data: colours for day and night, title font, pattern, panels, corners. `src/design.ts` turns it into CSS variables and shifts any colour that would be hard to read, so a design never has to be rejected. It's saved per city in `state.json` and undo covers it. The person's taste is saved as a preference, which new cities follow. Unasked, the agent only designs a board that has no design yet.
+
+Preferences and designs stay in that one file. A vector database (Pinecone) or file service (Box) would add a network call to look up a short list we always read in full.
+
+### Speed
+Built-in tiles show at once, before the agent starts. Nearly all other time is the model writing, so the prompt asks for few rounds and short code. On 28 Dec, a fresh London build showed the page in 0.4 s, the first new tile at 26 s and finished at 57 s.
 
 ### Tile format
 Each version is one JSON file that never changes, so undo only switches version numbers.
@@ -84,7 +92,7 @@ The page finds the new tile when it polls, says it has started, draws it out of 
 
 **Honesty rule:** every tile shows its source and last update time. Transport says "live" or "scheduled", never a guess. Stale data is marked as stale.
 
-**Links:** the source line opens `sourcePage`, and items in a tile link to their own pages. `save_tile` refuses links that lead to a missing page. Sealed frames can't open pages, so the frame asks the page to, which it does only for https and only for the tile just clicked. A calendar tile may only open addresses that came with the calendar data, so a link can't carry events out.
+**Links:** the source line opens `sourcePage`, and items in a tile link to their own pages. Links are not visited before a tile is shown, because speed matters more. Sealed frames can't open pages, so the frame asks the page to, which it does only for https and only for the tile just clicked. A calendar tile may only open addresses that came with the calendar data, so a link can't carry events out.
 
 ## 4. What we learned about Pi core
 
@@ -130,6 +138,7 @@ const { session } = await createAgentSession({
 | `try_source` | Fetches a candidate URL through the safe fetcher and returns a sample |
 | `read_tile` | Returns a tile's HTML, so part of it can be changed |
 | `save_tile` | Stores a version, tests it, throws if it fails |
+| `set_design` | Restyles the whole dashboard. Not offered if a design is already chosen and the person didn't ask |
 | `update_dashboard` | Orders, resizes, removes or restores tiles, and saves preferences the user stated |
 
 The city's live numbers go straight into the prompt, so they need no tool.
@@ -208,6 +217,7 @@ src/
   agent.ts       Pi session and its tools
   prompt.ts      what the agent is told
   built-in.ts    the tiles every dashboard starts with; their HTML is in built-in/
+  design.ts      turns a design into readable CSS variables
   tiles.ts       tiles, versions, layout, preferences, undo
   trial.ts       waits for the page to test a new tile
   frame.ts       wraps a tile in its sealed frame
