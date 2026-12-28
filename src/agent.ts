@@ -229,12 +229,12 @@ export class Agent {
   }
 }
 
-/** Uses the Anthropic connector on a Sprite. Elsewhere, the logins Pi already has. */
+/** Uses a Claude connector on a Sprite: linked billing or an API key. Elsewhere, the logins Pi already has. */
 async function connectModel() {
   const [provider, ...rest] = (process.env.MODEL ?? DEFAULT_MODEL).split("/");
   const id = rest.join("/");
   const modelRuntime = await ModelRuntime.create();
-  const gateway = provider === "anthropic" ? await findGateway("anthropic") : undefined;
+  const gateway = provider === "anthropic" ? (await findGateway("claude")) ?? (await findGateway("anthropic")) : undefined;
   if (gateway) {
     modelRuntime.registerProvider("anthropic", { baseUrl: gateway });
     // Pi insists on a key. The gateway adds the real one.
