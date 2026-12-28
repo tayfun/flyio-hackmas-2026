@@ -10,6 +10,7 @@ const $ = (id) => document.getElementById(id);
 const shownTiles = new Map(); // id -> { element, version, refresh }
 let board;
 let boardTimer;
+let isChangingHome = false;
 
 async function call(path, body) {
   const response = await fetch(path, body && {
@@ -33,8 +34,7 @@ async function refreshBoard() {
   try {
     board = await call("/api/board");
     applyLook(board.look);
-    $("setup").hidden = Boolean(board.home);
-    $("dashboard").hidden = !board.home;
+    showScreen();
     if (!board.home) return;
     $("city").textContent = board.home.city;
     showAgent(board.agent);
@@ -45,6 +45,14 @@ async function refreshBoard() {
     showMessage(`Can't reach the dashboard: ${error.message}`);
   }
   if (!document.hidden) boardTimer = setTimeout(refreshBoard, board?.agent?.busy ? BUSY_POLL_MS : IDLE_POLL_MS);
+}
+
+/** The address search until there is a home, and while it's being changed. Otherwise the dashboard. */
+function showScreen() {
+  const isSetup = isChangingHome || !board.home;
+  $("setup").hidden = !isSetup;
+  $("dashboard").hidden = isSetup;
+  $("close-setup").hidden = !board.home;
 }
 
 function showAgent({ busy, status, reply }) {
@@ -180,9 +188,8 @@ async function chooseHome(home) {
   try {
     await call("/api/home", home);
     clearTiles();
+    closeSetup();
     await refreshBoard();
-    $("matches").replaceChildren();
-    $("find-message").textContent = "";
   } catch (error) {
     $("find-message").textContent = error.message;
   }
@@ -199,10 +206,23 @@ $("undo").addEventListener("click", () => change("/api/undo"));
 $("stop").addEventListener("click", () => change("/api/stop"));
 $("build").addEventListener("click", () => change("/api/build"));
 $("move").addEventListener("click", () => {
-  $("dashboard").hidden = true;
-  $("setup").hidden = false;
+  isChangingHome = true;
+  showScreen();
   $("address").focus();
 });
+$("close-setup").addEventListener("click", closeSetup);
+document.addEventListener("keydown", ({ key }) => {
+  if (key === "Escape" && isChangingHome) closeSetup();
+});
+
+function closeSetup() {
+  isChangingHome = false;
+  $("find").reset();
+  $("matches").replaceChildren();
+  $("find-message").textContent = "";
+  showScreen();
+  $("move").focus();
+}
 
 document.addEventListener("visibilitychange", () => {
   if (document.hidden) return;
