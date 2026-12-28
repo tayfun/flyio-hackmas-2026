@@ -17,7 +17,7 @@ Built for [Fly.io Hack-mas 2026](https://fly.io/hackmas). It runs on a [Fly Spri
 - Pull an edge or the corner to make a tile one or two columns wide, and one or two rows high.
 - Every tile can be pinned, resized, removed or changed by asking, including the clock and the other built-in ones. Your choices win, and undo brings things back.
 
-[PLAN.md](PLAN.md) has the design and the reasons behind it.
+[ARCHITECTURE.md](ARCHITECTURE.md) explains how it all fits together, with diagrams. [PLAN.md](PLAN.md) has the reasons behind the design.
 
 ## Run it
 
