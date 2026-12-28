@@ -4,14 +4,14 @@ Enter an address and a personal agent builds a dashboard for that city: time, we
 
 You can change anything by asking. The agent writes new tiles while you watch.
 
-**Status, 28 Dec 2026:** the app works locally for London and Delhi. It also runs on the Sprite `life-dashboard`, with Claude through a connector and a mock calendar. Facts are marked **[tested]**, **[docs]** (read, not tried) or **[open]**.
+**Status, 28 Dec 2026:** the app works locally for London and Delhi. It also runs on the Sprite `life-dashboard`, with a mock calendar and Kimi through the Moonshot AI connector. The agent hasn't built a tile there yet: the Moonshot account needs a balance. Facts are marked **[tested]**, **[docs]** (read, not tried) or **[open]**.
 
 ## 1. Hackathon constraints
 
 | Rule | How we meet it |
 |---|---|
 | Runs on a Fly Sprite | The web app and the agent both live on one Sprite |
-| Uses at least one Sprites connector | Claude, for the model. Google Workspace too, if it becomes available |
+| Uses at least one Sprites connector | Moonshot AI, for the model. Google Workspace too, if it becomes available |
 | Built 26 Dec to 1 Jan | All code is written in this window |
 | Code link, public demo post tagging @flydotio, 1–2 sentence description | Last milestone |
 
@@ -40,7 +40,7 @@ Browser                        Sprite (Node server)                 Outside
 │  ┌─────────────┐  │  frame   │                          │
 │  │ agent tile  │◄─┼──────────│ Tile store               │
 │  │ (sealed)    │  │  errors  │        ▲                 │
-│  └─────────────┘──┼─────────►│ Pi session, 4 own tools  │──► Claude (connector)
+│  └─────────────┘──┼─────────►│ Pi session, 4 own tools  │──► Kimi (connector)
 └───────────────────┘          └──────────────────────────┘──► web search (connector)
 ```
 
@@ -86,9 +86,11 @@ The page finds the new tile when it polls, says it has started, draws it out of 
 Tested locally with Pi **1.12.0**, the version we pin.
 
 ### Tested
-- **A gateway works as the model address.** `modelRuntime.registerProvider("anthropic", { baseUrl })` keeps Pi's built-in models and sends calls to `{baseUrl}/v1/messages?beta=true`.
-- **Pi refuses to start without a key**, even when the gateway doesn't need one. A placeholder fixes it: `setRuntimeApiKey("anthropic", "sprites-gateway")`.
-- **The placeholder goes out as `x-api-key`, with no `Authorization` header.** Sprites gateways require that no `Authorization` header is sent. Whether the real one accepts a placeholder `x-api-key` is [open].
+- **A gateway works as the model address.** `modelRuntime.registerProvider("moonshotai", { baseUrl: gateway + "/v1" })` keeps Pi's built-in models and sends calls to `{baseUrl}/chat/completions`.
+- **Pi refuses to start without a key**, even when the gateway doesn't need one. A placeholder fixes it: `setRuntimeApiKey("moonshotai", "sprites-gateway")`.
+- **The placeholder goes out as an `Authorization` header.** Fly's docs say to send none, but the Moonshot gateway accepts it and swaps in the real key.
+- **Pi 1.12.0 doesn't list `kimi-k3.2-flash` for Moonshot**, so we copy the settings of `kimi-k3`. Drop that once Pi lists it.
+- **Pi asks for the model's full output limit**, a million tokens for Kimi, so we cap it at 32,000.
 - **`noTools: "builtin"` plus `customTools` leaves only our tools active.** Read, write, edit and bash are gone.
 - **The repair loop comes free.** When a tool throws, Pi sends the message to the model as a failed result and carries on. "Tile test failed: …" is all we need.
 - **A model that stops answering is only noticed by our own time limit** (10 minutes a run), so the page always shows a Stop button.
@@ -107,8 +109,8 @@ Tested locally with Pi **1.12.0**, the version we pin.
 ### Session setup (the shape that passed the test)
 ```ts
 const modelRuntime = await ModelRuntime.create({ authPath, modelsPath });
-modelRuntime.registerProvider("anthropic", { baseUrl: gatewayBaseUrl });
-await modelRuntime.setRuntimeApiKey("anthropic", "sprites-gateway"); // placeholder, not a secret
+modelRuntime.registerProvider("moonshotai", { baseUrl: `${gateway}/v1` });
+await modelRuntime.setRuntimeApiKey("moonshotai", "sprites-gateway"); // placeholder, not a secret
 
 const { session } = await createAgentSession({
   modelRuntime, model, resourceLoader, settingsManager, sessionManager,
@@ -175,7 +177,7 @@ Each step ends in something that works. If time runs out, stop after any step fr
 
 | # | Target | Step | Done when |
 |---|---|---|---|
-| 1 | Mon 28 | **Prove the risky parts on a Sprite** | Pi 1.12 calls Claude through the connector, and the server lists real calendar events |
+| 1 | Mon 28 | **Prove the risky parts on a Sprite** | Pi 1.12 calls the model through the connector, and the server lists real calendar events |
 | 2 | Mon 28 | **Agent test** (done) | From a script, Pi builds a working tile for London and one for Delhi |
 | 3 | Tue 29 | **Core dashboard** (local part done) | A London address shows the five core tiles at the Sprite's URL |
 | 4 | Tue 29 | **Agent tiles in the page** (done locally) | Tiles appear live, with reasons; a broken one is repaired or dropped |
@@ -234,14 +236,13 @@ Add something heavier only when one of these stops being enough.
 1. ~~Create a Fly.io account and Sprite.~~ Done: `life-dashboard`.
 2. Create a Google account for the demo with invented events.
 3. Set up the [Google Workspace connector](https://fly.io/sprites/ecosystem/) with that account, and grant the Sprite access. Only the account that created the Google client can connect, so judges can't link their own.
-4. Add the Anthropic connector. It needs an API key, and usage is billed to that Anthropic account.
+4. ~~Add the Moonshot AI connector.~~ Done. Its account needs a balance: at least $1 to start, and the more you add in total, the higher the rate limits.
 5. Optional: a search connector (Exa or Parallel), and a Ticketmaster key.
 
 Secrets go straight into the Fly dashboard, never into this repo or a chat.
 
 ## 10. Open questions
 
-- Which model? Start with a Sonnet model for building, and compare cost and quality in step 2.
 - Is there a public demo without a calendar, or only a video?
 - What contact address may we send to Transitous?
 - What is the product called?
