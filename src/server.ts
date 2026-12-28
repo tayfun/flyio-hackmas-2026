@@ -138,7 +138,14 @@ const postRoutes: Record<string, Handler> = {
     if (!home) throw new UserError("That city is no longer in your list");
     openCity(home);
   },
-  "/api/city/remove": ({ label }) => store.forgetHome(String(label)),
+  "/api/city/remove": ({ label }) => {
+    if (label === store.home?.label) {
+      const next = store.homes.find((one) => one.label !== label);
+      if (!next) throw new UserError("Add another city before removing this one");
+      openCity(next);
+    }
+    store.forgetHome(String(label));
+  },
   "/api/build": () => startAgent(FIRST_BUILD, false),
   "/api/ask": ({ text }) => {
     if (typeof text !== "string" || !text.trim()) throw new UserError("Say what you'd like to change");

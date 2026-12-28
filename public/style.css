@@ -93,9 +93,9 @@ header { display: flex; align-items: baseline; gap: 14px; margin-bottom: 14px; }
   border-radius: min(var(--radius), 16px);
   box-shadow: 0 16px 44px rgb(0 0 0 / 0.35);
 }
-#cities li { display: flex; align-items: center; }
+#cities li { display: flex; align-items: center; border-radius: min(var(--radius), 10px); }
 #cities button { padding: 9px 12px; color: inherit; background: none; border-radius: min(var(--radius), 10px); text-align: left; }
-#cities button:not(:disabled):hover, #cities [aria-current] { background: color-mix(in srgb, var(--accent) 16%, transparent); }
+#cities button:not(:disabled):hover, #cities li:has([aria-current]) { background: color-mix(in srgb, var(--accent) 16%, transparent); }
 #cities li button:first-child { flex: 1; min-width: 0; display: grid; grid-template-columns: 1fr auto; column-gap: 12px; }
 #cities li button + button { flex: none; width: 36px; padding: 9px 0; color: var(--muted); font-weight: 400; text-align: center; }
 #cities :is(small, time) { color: var(--muted); font-weight: 400; }

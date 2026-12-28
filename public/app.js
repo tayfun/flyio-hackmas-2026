@@ -117,7 +117,7 @@ function showCities() {
     if (isCurrent) open.ariaCurrent = "true";
     const element = document.createElement("li");
     element.append(open);
-    if (!isCurrent) element.append(button(`Remove ${one.city}`, () => change("/api/city/remove", { label: one.label }), "✕"));
+    if (homes.length > 1) element.append(button(`Remove ${one.city}`, () => change("/api/city/remove", { label: one.label }), "✕"));
     return element;
   };
   // Only when something changed, so a button doesn't go away under the mouse.
