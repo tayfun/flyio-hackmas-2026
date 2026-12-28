@@ -5,7 +5,8 @@ import { readFile } from "node:fs/promises";
 import { extname } from "node:path";
 import { Agent } from "./agent.ts";
 import { BUILT_IN_IDS } from "./built-in.ts";
-import { findAddresses, getAir, getDepartures, getWeather, type Home } from "./city.ts";
+import { findAddresses, getWeather, type Home } from "./city.ts";
+import { lookOf } from "./design.ts";
 import { fillUrl, isPrivate, readFeed, readWeather } from "./feeds.ts";
 import { FRAME_CSP, framedTile } from "./frame.ts";
 import { FIRST_BUILD } from "./prompt.ts";
@@ -17,7 +18,7 @@ const HOST = process.env.HOST ?? "127.0.0.1";
 const MAX_BODY_BYTES = 20_000;
 const PAGE_CSP = "default-src 'self'; img-src 'self' data:; frame-src 'self'; frame-ancestors 'self'; base-uri 'none'; form-action 'self'";
 const FILE_TYPES: Record<string, string> = { ".html": "text/html", ".css": "text/css", ".js": "text/javascript" };
-const PAGE_FILES = ["index.html", "app.js", "frames.js", "style.css", "theme.css"];
+const PAGE_FILES = ["index.html", "app.js", "frames.js", "style.css"];
 
 const store = new TileStore(process.env.DATA_DIR ?? "data");
 const trials = new TrialRoom();
@@ -38,7 +39,7 @@ function needsBuild(): boolean {
 /** Everything the page shows, apart from the data in the tiles. */
 async function getBoard() {
   const { home } = store;
-  if (!home) return { home: null };
+  if (!home) return { home: null, look: lookOf(undefined, "day") };
   const describe = <T extends { id: string; version: number }>(shown: T) => {
     const { html, sourceUrl, sourcePage = sourceUrl, ...tile } = store.read(shown.id, shown.version);
     return { ...tile, ...shown, sourcePage: fillUrl(sourcePage, home), isPrivate: isPrivate(sourceUrl) };
@@ -47,7 +48,7 @@ async function getBoard() {
   const weather = await readWeather(home).catch(() => undefined); // only sets the colours
   return {
     home,
-    theme: weather && (weather.isDay ? "day" : "night"),
+    look: lookOf(store.design, weather?.isDay === false ? "night" : "day"),
     tiles: store.placements.map(describe),
     needsBuild: needsBuild(),
     canUndo: store.canUndo,
@@ -60,12 +61,7 @@ async function startAgent(request: string, askedByUser: boolean): Promise<void> 
   const home = requireHome();
   if (askedByUser && (await agent.steer(request))) return;
   if (agent.activity.busy) throw new UserError("The agent is still busy. Try again in a moment");
-  const [weather, air, stops] = await Promise.all([
-    getWeather(home),
-    getAir(home),
-    getDepartures(home).catch(() => undefined), // useful to the agent, but not worth failing for
-  ]);
-  void agent.run({ home, facts: { weather, air, stops }, request, askedByUser });
+  void agent.run({ home, request, askedByUser });
 }
 
 async function getTileData(id: string, version: number) {
@@ -121,7 +117,7 @@ const postRoutes: Record<string, Handler> = {
   "/api/tile": changeTile,
   "/api/undo": () => store.undo(),
   "/api/trial/start": ({ key }) => trials.start(key),
-  "/api/trial/report": ({ key, problem, text, links }) => trials.report(key, { problem, text, links }),
+  "/api/trial/report": ({ key, problem, text }) => trials.report(key, { problem, text }),
 };
 
 async function handle(request: IncomingMessage, response: ServerResponse): Promise<void> {
@@ -138,7 +134,7 @@ async function handle(request: IncomingMessage, response: ServerResponse): Promi
   if (Object.hasOwn(getRoutes, url.pathname)) return sendJson(response, 200, await getRoutes[url.pathname]!(query));
   if (url.pathname === "/frame") {
     const { html } = store.read(query.id ?? "", Number(query.version));
-    return send(response, 200, "text/html", framedTile(html, query.theme === "day" ? "day" : "night"), FRAME_CSP);
+    return send(response, 200, "text/html", framedTile(html, lookOf(store.design, query.theme === "day" ? "day" : "night")), FRAME_CSP);
   }
 
   const file = url.pathname === "/" ? "index.html" : url.pathname.slice(1);

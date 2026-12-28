@@ -27,7 +27,6 @@
       post({
         kind: "drawn",
         text: document.body.innerText.trim().slice(0, 600),
-        links: [...document.querySelectorAll("a[href]")].map((link) => link.getAttribute("href")).slice(0, 40),
         content: contentSize(),
         visible: [innerWidth, innerHeight],
       });

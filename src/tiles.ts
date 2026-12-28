@@ -1,12 +1,13 @@
 // Saves the user's home, preferences and tiles as plain files.
 //
 // A tile version never changes once written. The board is a list of which version to show, so
-// undo only has to bring back an earlier list (and the preferences that went with it).
+// undo only has to bring back an earlier list (and the design and preferences that went with it).
 
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { builtInPlacements, readBuiltIn } from "./built-in.ts";
 import type { Home } from "./city.ts";
+import type { Design } from "./design.ts";
 
 export type Size = "small" | "wide" | "tall";
 
@@ -27,8 +28,8 @@ export type Tile = {
 
 export type Placement = { id: string; version: number; size: Size; pinned: boolean };
 
-type Checkpoint = { tiles: Placement[]; preferences: string[] };
-type Board = { tiles: Placement[]; history: Checkpoint[] };
+type Checkpoint = { tiles: Placement[]; preferences: string[]; design?: Design };
+type Board = { tiles: Placement[]; design?: Design; history: Checkpoint[] };
 type State = { home?: Home; preferences: string[]; boards: Record<string, Board> };
 
 const HISTORY_LIMIT = 20;
@@ -56,6 +57,16 @@ export class TileStore {
 
   get placements(): readonly Placement[] {
     return this.#board.tiles;
+  }
+
+  /** Undefined until someone has chosen one. */
+  get design(): Design | undefined {
+    return this.#board.design;
+  }
+
+  setDesign(design: Design): void {
+    this.#board.design = design;
+    this.#save();
   }
 
   get canUndo(): boolean {
@@ -103,14 +114,15 @@ export class TileStore {
   }
 
   undo(): void {
-    const { tiles, preferences } = this.#board.history.pop() ?? this.#current();
+    const { tiles, preferences, design } = this.#board.history.pop() ?? this.#current();
     this.#board.tiles = tiles;
+    this.#board.design = design;
     this.#state.preferences = preferences;
     this.#save();
   }
 
   #current(): Checkpoint {
-    return structuredClone({ tiles: this.#board.tiles, preferences: this.#state.preferences });
+    return structuredClone({ tiles: this.#board.tiles, preferences: this.#state.preferences, design: this.#board.design });
   }
 
   /** Shows a version, in the tile's current place if it has one. */

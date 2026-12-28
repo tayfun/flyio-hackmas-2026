@@ -1,7 +1,7 @@
 // Fresh data for tiles. Data is cached, so several open pages cause one request.
 
 import { getTodaysEvents } from "./calendar.ts";
-import { getAir, getDepartures, getWeather, type Home, type Weather } from "./city.ts";
+import { type Air, getAir, getDepartures, getWeather, type Home, type Stop, type Weather } from "./city.ts";
 import { type Fetched, fetchPublic } from "./fetcher.ts";
 
 export type Feed = Fetched & { fetchedAt: string; stale: boolean };
@@ -59,6 +59,15 @@ export async function readFeed(sourceUrl: string, home: Home, refreshSeconds: nu
 
 export async function readWeather(home: Home): Promise<Weather> {
   return (await readFeed("home:weather", home, 600)).data as Weather;
+}
+
+export type CityFacts = { weather?: Weather; air?: Air; stops?: Stop[] };
+
+/** Today's numbers for the agent. Usually the page has just loaded them. A missing one isn't worth failing for. */
+export async function readCityFacts(home: Home): Promise<CityFacts> {
+  const read = (source: string) => readFeed(source, home, 600).then(({ data }) => data as any, () => undefined);
+  const [weather, air, stops] = await Promise.all([read("home:weather"), read("home:air"), read("home:departures")]);
+  return { weather, air, stops };
 }
 
 export function isPrivate(sourceUrl: string): boolean {

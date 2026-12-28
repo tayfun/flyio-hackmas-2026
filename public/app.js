@@ -2,7 +2,7 @@
 
 import { fillFrame, tryTile } from "./frames.js";
 
-const BUSY_POLL_MS = 1_500;
+const BUSY_POLL_MS = 500;
 const IDLE_POLL_MS = 60_000;
 const NEXT_SIZE = { small: "wide", wide: "tall", tall: "small" };
 
@@ -32,15 +32,15 @@ async function refreshBoard() {
   clearTimeout(boardTimer);
   try {
     board = await call("/api/board");
+    applyLook(board.look);
     $("setup").hidden = Boolean(board.home);
     $("dashboard").hidden = !board.home;
     if (!board.home) return;
     $("city").textContent = board.home.city;
-    setTheme(board.theme);
     showAgent(board.agent);
     showTiles(board.tiles);
     $("undo").disabled = !board.canUndo || board.agent.busy;
-    if (board.trial) void tryTile(board.trial, makeTile(board.trial), document.documentElement.dataset.theme, call);
+    if (board.trial) void tryTile(board.trial, makeTile(board.trial), board.look.theme, call);
   } catch (error) {
     showMessage(`Can't reach the dashboard: ${error.message}`);
   }
@@ -89,9 +89,10 @@ function showTiles(tiles) {
   });
 }
 
-function makeTile({ title, reason, size }) {
+function makeTile({ id, title, reason, size }) {
   const element = $("tile").content.firstElementChild.cloneNode(true);
   element.classList.add(size);
+  element.dataset.id = id;
   element.querySelector("h2").textContent = title;
   element.querySelector(".reason").textContent = reason;
   return element;
@@ -101,7 +102,7 @@ function makeTile({ title, reason, size }) {
 function connectTile(element, tile) {
   const source = element.querySelector(".source");
   source.href = tile.sourcePage;
-  const refresh = fillFrame(element.querySelector(".body"), tile, document.documentElement.dataset.theme, {
+  const refresh = fillFrame(element.querySelector(".body"), tile, board.look.theme, {
     onData: ({ fetchedAt, stale }) => {
       if (!tile.sourceName) return;
       const time = timeHere(new Date(fetchedAt));
@@ -133,11 +134,16 @@ async function change(path, body = {}) {
   }
 }
 
-/** Day or night in the city shown. Stays as it was if the weather is unknown. */
-function setTheme(theme) {
-  const root = document.documentElement;
-  if (!theme || root.dataset.theme === theme) return;
-  root.dataset.theme = theme;
+let shownLook;
+
+function applyLook(look) {
+  const key = JSON.stringify(look);
+  if (key === shownLook) return;
+  shownLook = key;
+  const { dataset, style } = document.documentElement;
+  dataset.pattern = look.pattern;
+  dataset.panels = look.panels;
+  for (const [name, value] of Object.entries(look.variables)) style.setProperty(name, value);
   // Frames get their colours when they load, so draw them again.
   clearTiles();
 }

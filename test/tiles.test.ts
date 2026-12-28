@@ -73,6 +73,19 @@ test("built-in tiles can be changed, removed and undone like any other", () => {
   assert.match(store.read("clock", 0).html, /dash\.onData/);
 });
 
+test("undo brings back the design too, and each city has its own", () => {
+  const { store } = newStore();
+  const palette = { background: ["#000000"], panel: "#000000", ink: "#ffffff", accents: ["#ff0000"] };
+  store.checkpoint();
+  store.setDesign({ name: "Neon", titleFont: "mono", pattern: "grid", panels: "solid", radius: 0, day: palette, night: palette });
+  store.setHome(delhi);
+  assert.equal(Boolean(store.design), false);
+  store.setHome(london);
+  assert.equal(store.design?.name, "Neon");
+  store.undo();
+  assert.equal(store.design, undefined);
+});
+
 test("a checkpoint with no change after it is dropped", () => {
   const { store } = newStore();
   store.checkpoint();

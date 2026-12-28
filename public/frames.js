@@ -63,7 +63,7 @@ export async function tryTile(tile, element, theme, call) {
     fillFrame(element.querySelector(".body"), tile, theme, {
       onData: () => {},
       onProblem: (problem) => resolve({ problem }),
-      onDrawn: (drawn) => resolve({ problem: findProblem(drawn), text: drawn.text, links: drawn.links }),
+      onDrawn: (drawn) => resolve({ problem: findProblem(drawn), text: drawn.text }),
     });
   });
   stage.replaceChildren();

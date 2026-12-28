@@ -13,24 +13,24 @@ import {
 import { Type } from "typebox";
 import { BUILT_IN_IDS, builtInPlacements } from "./built-in.ts";
 import type { Home } from "./city.ts";
-import { fillUrl, isPrivate, readFeed, readForAgent } from "./feeds.ts";
-import { checkUrl, isMissing } from "./fetcher.ts";
-import { type CityFacts, describeSituation, SYSTEM_PROMPT } from "./prompt.ts";
+import { type Design, lookOf, PANELS, PATTERNS, TITLE_FONTS } from "./design.ts";
+import { type CityFacts, fillUrl, isPrivate, readCityFacts, readFeed, readForAgent } from "./feeds.ts";
+import { checkUrl } from "./fetcher.ts";
+import { describeSituation, SYSTEM_PROMPT } from "./prompt.ts";
 import { allowSleep, findGateway, keepAwake } from "./sprite.ts";
 import { isTileId, type TileStore } from "./tiles.ts";
 import type { TrialRoom } from "./trial.ts";
 
 const DEFAULT_MODEL = "anthropic/claude-opus-5-6";
 const RUN_LIMIT_MINUTES = 10;
-const MAX_TRIES_PER_TILE = 3;
+const MAX_TRIES_PER_TILE = 2;
 // Plenty for a tile. Some models allow far more, which could use up an account's rate limit.
 const MAX_OUTPUT_TOKENS = 32_000;
-const MAX_LINKS_CHECKED = 8;
 const SAMPLE_CHARACTERS = 6_000;
 const THINKING = "Thinking and writing";
 
 type Session = Awaited<ReturnType<typeof createAgentSession>>["session"];
-type Task = { home: Home; facts: CityFacts; request: string; askedByUser: boolean };
+type Task = { home: Home; request: string; askedByUser: boolean };
 
 export class Agent {
   readonly #store: TileStore;
@@ -68,14 +68,17 @@ export class Agent {
     this.#store.checkpoint();
     let timer: NodeJS.Timeout | undefined;
     try {
-      await keepAwake(RUN_LIMIT_MINUTES + 5);
-      const session = await this.#createSession(task);
+      const [session, facts] = await Promise.all([
+        this.#createSession(task),
+        readCityFacts(task.home),
+        keepAwake(RUN_LIMIT_MINUTES + 5),
+      ]);
       this.#session = session;
       session.subscribe((event) => {
         if (event.type === "tool_execution_end") this.#status = THINKING;
       });
       timer = setTimeout(() => void session.abort(), RUN_LIMIT_MINUTES * 60_000);
-      await session.prompt(`${this.#describe(task)}\n\n${task.request}`);
+      await session.prompt(`${this.#describe(task.home, facts)}\n\n${task.request}`);
       this.#reply = findError(session) ?? session.getLastAssistantText() ?? "";
     } catch (error) {
       console.error("Agent run failed:", error);
@@ -90,16 +93,16 @@ export class Agent {
     }
   }
 
-  #describe({ home, facts }: Task): string {
+  #describe(home: Home, facts: CityFacts): string {
     const tiles = this.#store.placements.map((placement) => {
       const { title, reason, sourceUrl } = this.#store.read(placement.id, placement.version);
       return { ...placement, title, reason, sourceUrl };
     });
-    return describeSituation(home, facts, tiles, this.#store.preferences);
+    return describeSituation(home, facts, tiles, this.#store.design, this.#store.preferences);
   }
 
   async #createSession(task: Task): Promise<Session> {
-    const { modelRuntime, model } = await connectModel();
+    const [{ modelRuntime, model }, customTools] = await Promise.all([connectModel(), this.#createTools(task)]);
     const cwd = process.cwd();
     const agentDir = getAgentDir();
     // Models can be busy, so keep trying for about a minute.
@@ -116,7 +119,7 @@ export class Agent {
       cwd, agentDir, settingsManager, resourceLoader, modelRuntime, model,
       thinkingLevel: "low",
       noTools: "builtin",
-      customTools: await this.#createTools(task),
+      customTools,
       sessionManager: SessionManager.inMemory(cwd),
     });
     return session;
@@ -177,13 +180,12 @@ export class Agent {
         if ((failures.get(tile.id) ?? 0) >= MAX_TRIES_PER_TILE) throw new Error("This tile failed too often. Move on without it");
         this.#status = `Building ${tile.title}`;
         try {
+          checkUrl(fillUrl(tile.sourcePage, home));
           await readFeed(tile.sourceUrl, home, tile.refreshSeconds);
           const version = this.#store.addVersion(tile);
-          const { problem, text, links = [] } = await this.#trials.try({ id: tile.id, version, size });
+          const { problem, text } = await this.#trials.try({ id: tile.id, version, size });
           const shows = text && !isPrivate(tile.sourceUrl) ? ` It shows: ${text}` : "";
           if (problem) throw new Error(problem + shows);
-          // Links in a private tile come from the private data, so nobody else gets to see them.
-          await checkLinks([fillUrl(tile.sourcePage, home), ...(isPrivate(tile.sourceUrl) ? [] : links)]);
           this.#store.show(tile.id, version, size);
           return reply(`The tile is on the dashboard.${shows}`);
         } catch (error) {
@@ -232,8 +234,40 @@ export class Agent {
       },
     });
 
+    const colour = Type.String({ pattern: "^#[0-9a-fA-F]{6}$" });
+    const palette = Type.Object({
+      background: Type.Array(colour, { minItems: 1, maxItems: 3, description: "Page gradient, top to bottom" }),
+      panel: colour,
+      ink: colour,
+      accents: Type.Array(colour, { minItems: 3, maxItems: 3, description: "Clearly different from each other" }),
+    });
+    const oneOf = <T extends string>(values: readonly T[]) => Type.Union(values.map((value) => Type.Literal(value)));
+    const setDesign = defineTool({
+      name: "set_design",
+      label: "Set the design",
+      description: "Restyles the whole dashboard at once. Text colours are adjusted for you where they'd be hard to read.",
+      executionMode: "sequential",
+      parameters: Type.Object({
+        name: Type.String({ maxLength: 40 }),
+        titleFont: oneOf(Object.keys(TITLE_FONTS) as Design["titleFont"][]),
+        pattern: oneOf(PATTERNS),
+        panels: oneOf(PANELS),
+        radius: Type.Integer({ minimum: 0, maximum: 32 }),
+        day: palette,
+        night: palette,
+      }),
+      execute: async (_id, design) => {
+        this.#status = `Designing ${design.name}`;
+        for (const theme of ["day", "night"] as const) lookOf(design, theme); // throws if it can't be drawn
+        this.#store.setDesign(design);
+        return reply("The dashboard has the new design");
+      },
+    });
+    // A design someone chose only changes when the person asks.
+    const designTools = askedByUser || !this.#store.design ? [setDesign] : [];
+
     const searchGateway = await findGateway("exa");
-    return [trySource, readTile, saveTile, updateDashboard, ...(searchGateway ? [this.#createSearch(searchGateway)] : [])];
+    return [trySource, readTile, saveTile, updateDashboard, ...designTools, ...(searchGateway ? [this.#createSearch(searchGateway)] : [])];
   }
 
   #createSearch(gateway: string) {
@@ -291,18 +325,6 @@ function findError(session: Session): string | undefined {
 
 function reply(text: string) {
   return { content: [{ type: "text" as const, text }], details: {} };
-}
-
-/** Models sometimes make up addresses, so the first few links must lead somewhere. */
-async function checkLinks(links: string[]): Promise<void> {
-  const urls = [...new Set(links)].slice(0, MAX_LINKS_CHECKED);
-  for (const url of urls) {
-    if (!URL.canParse(url)) throw new Error(`"${url}" isn't a full https address`);
-    checkUrl(url);
-  }
-  const missing = await Promise.all(urls.map(isMissing));
-  const dead = urls.filter((_url, index) => missing[index]);
-  if (dead.length) throw new Error(`These links lead nowhere: ${dead.join(", ")}`);
 }
 
 function hostOf(url: string): string {

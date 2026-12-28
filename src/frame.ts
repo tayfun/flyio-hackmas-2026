@@ -3,9 +3,10 @@
 // (MIT, https://github.com/earendil-works/pi), with network access removed.
 
 import { readFileSync } from "node:fs";
+import type { Look } from "./design.ts";
 
 const publicFile = (name: string) => readFileSync(new URL(`../public/${name}`, import.meta.url), "utf8");
-const STYLE = publicFile("theme.css") + publicFile("tile.css");
+const STYLE = publicFile("tile.css");
 const BRIDGE = publicFile("bridge.js");
 
 export const FRAME_CSP = [
@@ -19,6 +20,7 @@ export const FRAME_CSP = [
   "sandbox allow-scripts",
 ].join("; ");
 
-export function framedTile(html: string, theme: "day" | "night"): string {
-  return `<!doctype html><html data-theme="${theme}"><meta charset="utf-8"><style>${STYLE}</style><script>${BRIDGE}</script>${html}`;
+export function framedTile(html: string, { variables }: Look): string {
+  const look = Object.entries(variables).map(([name, value]) => `${name}: ${value};`).join(" ");
+  return `<!doctype html><html><meta charset="utf-8"><style>:root { ${look} } ${STYLE}</style><script>${BRIDGE}</script>${html}`;
 }
