@@ -2,7 +2,7 @@
 
 Enter an address, and a personal agent builds a live dashboard for that city: time, weather, air, your calendar, the next buses and trains nearby, and whatever else matters there today. Ask for changes in plain words.
 
-Built for [Fly.io Hack-mas 2026](https://fly.io/hackmas). It runs on a [Fly Sprite](https://fly.io/sprites), and reaches Claude and Google Calendar through Sprites connectors, so no keys are stored on the machine.
+Built for [Fly.io Hack-mas 2026](https://fly.io/hackmas). It runs on a [Fly Sprite](https://fly.io/sprites), and reaches Claude through a Sprites connector, so no keys are stored on the machine. The calendar shows invented events for now (see below).
 
 ## How it works
 
@@ -31,7 +31,7 @@ Then open http://localhost:8080.
 | `HOST`, `PORT` | Where to listen. **There is no login, so only listen publicly behind a private Sprite URL** | `127.0.0.1`, `8080` |
 | `DATA_DIR` | Where tiles and preferences are saved | `data` |
 
-On a Sprite, the `anthropic` connector is used automatically, and `exa` adds web search. Elsewhere, the model uses the logins you already have in Pi.
+On a Sprite, either Claude connector (linked billing or an API key) is used automatically, and `exa` adds web search. Elsewhere, the model uses the logins you already have in Pi.
 
 ## Put it on a Sprite
 
@@ -50,13 +50,29 @@ git archive HEAD | fly sprites exec -s life-dashboard --stdin -- bash -lc 'mkdir
 Start it as a service. After an update, use `fly sprites services restart -s life-dashboard http` instead.
 
 ```bash
-fly sprites services register life-dashboard http --port 8080 --cwd /home/sprite/app --env HOST=0.0.0.0 -- npm start
+fly sprites services register life-dashboard http --port 8080 --cwd /home/sprite/app --env HOST=0.0.0.0 --env CALENDAR_MCP_URL=http://127.0.0.1:8090 -- npm start
 ```
 
 ```bash
 npm test
 npm run check
 ```
+
+## Calendar
+
+The app reads Google's Calendar MCP server. The Google Workspace connector isn't available to our Fly organisation yet, so a mock takes its place: it gives the same answers, with 4 or 5 invented events a day for the next 7 days.
+
+```bash
+npm run mock-calendar
+```
+
+Point the app at it with `CALENDAR_MCP_URL=http://127.0.0.1:8090`. On the Sprite it runs as its own service, which nothing outside can reach:
+
+```bash
+fly sprites services register life-dashboard mock-calendar --cwd /home/sprite/app -- npm run mock-calendar
+```
+
+To use the real calendar, set `CALENDAR_MCP_URL` to the connector's address and remove that service.
 
 ## Credits
 

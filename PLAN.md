@@ -4,14 +4,14 @@ Enter an address and a personal agent builds a dashboard for that city: time, we
 
 You can change anything by asking. The agent writes new tiles while you watch.
 
-**Status, 28 Dec 2026:** the app works locally for London and Delhi. It also runs on the Sprite `life-dashboard`, but no connector is set up there, so the agent can't build tiles there yet. Facts are marked **[tested]**, **[docs]** (read, not tried) or **[open]**.
+**Status, 28 Dec 2026:** the app works locally for London and Delhi. It also runs on the Sprite `life-dashboard`, with Claude through a connector and a mock calendar. Facts are marked **[tested]**, **[docs]** (read, not tried) or **[open]**.
 
 ## 1. Hackathon constraints
 
 | Rule | How we meet it |
 |---|---|
 | Runs on a Fly Sprite | The web app and the agent both live on one Sprite |
-| Uses at least one Sprites connector | Google Workspace, for the real calendar. Anthropic too, for the model |
+| Uses at least one Sprites connector | Claude, for the model. Google Workspace too, if it becomes available |
 | Built 26 Dec to 1 Jan | All code is written in this window |
 | Code link, public demo post tagging @flydotio, 1–2 sentence description | Last milestone |
 
@@ -24,7 +24,7 @@ The deadline is "before midnight PST on Friday, January 1", which can be read tw
 | Web app, not desktop | Opens anywhere, and a Sprite gives it a URL |
 | Pi core (`@earendil-works/pi-coding-agent`) as the builder | Embeds in our Node server; we supply the tools |
 | Don't run Pi Roam; adapt its HTML widget design | Roam is an alpha, needs Node 26.15+, and its widgets are tied to its own storage and permissions |
-| Real Google Calendar, no mocks | Decided. The demo uses a separate Google account |
+| Mock calendar that answers like Google's | Our Fly organisation can't add Google Workspace yet. Swapping it in is one setting. The demo must say the events are invented |
 | London first, any city by design | London data is tested; other cities prove the idea |
 | Data decides what matters, not country rules | "India means pollution" is a stereotype; a reading of 223 is a fact |
 | Simplest thing that works: one process, plain files, no framework | Less to break, easier to maintain |
@@ -165,7 +165,7 @@ A Sprite network policy is a useful extra layer, but can't be the main one: an "
 | London Tube arrivals | TfL | [tested] In the daytime. Nearly empty at 01:00, when the Tube is mostly shut |
 | National Rail | Rail Data Marketplace (free account) | [open] TfL arrivals returned none |
 | Transport elsewhere | Transitous | [open] Needs a contact address in requests, open-source and non-commercial use, and credit |
-| Calendar | Google Calendar MCP `list_events`, through the connector | [open] |
+| Calendar | `mock/calendar.ts`, standing in for Google Calendar MCP `list_events` | [tested] mock, [open] real one |
 | Events | Web search, plus Ticketmaster (free key) | [open] |
 | Address to coordinates | Photon (OpenStreetMap data, fair use, no key). The user picks from up to 5 matches, because the first match can be wrong | [tested] |
 
@@ -208,6 +208,8 @@ src/
   city.ts        address search, weather, air and nearby departures
   calendar.ts    today's events through the connector
   sprite.ts      finds connectors, keeps the Sprite awake
+mock/
+  calendar.ts    invented events, as its own process
 public/
   index.html, app.js, style.css
   frames.js      draws tiles and runs trials

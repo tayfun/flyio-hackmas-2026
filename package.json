@@ -8,6 +8,7 @@
   },
   "scripts": {
     "start": "node src/server.ts",
+    "mock-calendar": "node mock/calendar.ts",
     "test": "node --test test/*.test.ts",
     "check": "tsc"
   },
