@@ -211,6 +211,7 @@ async function showHistory() {
 }
 
 function showTiles(tiles) {
+  const isFirstDraw = !shownTiles.size; // they take the place of the skeleton, so they don't fade in
   const wanted = new Set(tiles.map(({ id }) => id));
   for (const [id, { element }] of shownTiles) {
     if (wanted.has(id)) continue;
@@ -222,7 +223,7 @@ function showTiles(tiles) {
     let shown = shownTiles.get(tile.id);
     if (shown?.version !== tile.version) {
       const element = makeTile(tile);
-      element.classList.add("arriving");
+      if (!isFirstDraw) element.classList.add("arriving");
       if (shown) shown.element.replaceWith(element);
       else $("tiles").append(element);
       shown = { element, version: tile.version, refresh: connectTile(element, tile) };
@@ -301,10 +302,10 @@ function applyLook(look) {
   const key = JSON.stringify(look);
   if (key === shownLook) return;
   shownLook = key;
-  globalThis.drawLook(look);
-  try {
-    localStorage.setItem("look", key); // for early.js
-  } catch {} // storage may be switched off
+  const { dataset, style } = document.documentElement;
+  dataset.pattern = look.pattern;
+  dataset.panels = look.panels;
+  for (const [name, value] of Object.entries(look.variables)) style.setProperty(name, value);
   // Frames get their colours when they load, so draw them again.
   clearTiles();
 }

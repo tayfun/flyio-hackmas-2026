@@ -7,7 +7,7 @@ import { setTimeout as wait } from "node:timers/promises";
 import { Agent } from "./agent.ts";
 import { BUILT_IN_IDS } from "./built-in.ts";
 import { findAddresses, getTimezone, type Home } from "./city.ts";
-import { lookOf } from "./design.ts";
+import { type Look, lookOf } from "./design.ts";
 import { fillUrl, isPrivate, LIST_SOURCE, mentions, readFeed, readWeather } from "./feeds.ts";
 import { FRAME_CSP, framedTile } from "./frame.ts";
 import { FIRST_BUILD } from "./prompt.ts";
@@ -24,8 +24,8 @@ const HOST = process.env.HOST ?? "127.0.0.1";
 const WEATHER_WAIT_MS = 800;
 const MAX_BODY_BYTES = 20_000;
 const PAGE_CSP = "default-src 'self'; img-src 'self' data:; frame-src 'self'; frame-ancestors 'self'; base-uri 'none'; form-action 'self'";
-const FILE_TYPES: Record<string, string> = { ".html": "text/html", ".css": "text/css", ".js": "text/javascript", ".svg": "image/svg+xml", ".png": "image/png" };
-const PAGE_FILES = ["index.html", "alerts.js", "app.js", "drag.js", "early.js", "frames.js", "grid.js", "icon.svg", "layout.js", "listen.js", "og.png", "reveal.js", "style.css", "voice.js"];
+const FILE_TYPES: Record<string, string> = { ".css": "text/css", ".js": "text/javascript", ".svg": "image/svg+xml", ".png": "image/png" };
+const PAGE_FILES = ["alerts.js", "app.js", "drag.js", "frames.js", "grid.js", "icon.svg", "layout.js", "listen.js", "og.png", "reveal.js", "style.css", "voice.js"];
 
 const store = new TileStore(process.env.DATA_DIR ?? "data");
 const trials = new TrialRoom();
@@ -51,10 +51,15 @@ async function isDay(home: Home): Promise<boolean> {
   return Promise.race([byWeather, wait(WEATHER_WAIT_MS, byClock)]);
 }
 
+async function currentLook(): Promise<Look> {
+  const { home } = store;
+  return home ? lookOf(store.design, (await isDay(home)) ? "day" : "night") : lookOf(undefined, "day");
+}
+
 /** Everything the page shows, apart from the data in the tiles. */
 async function getBoard() {
   const { home } = store;
-  if (!home) return { home: null, look: lookOf(undefined, "day") };
+  if (!home) return { home: null, look: await currentLook() };
   const describe = <T extends { id: string; version: number }>(shown: T) => {
     const { html, sourceUrl, sourcePage = sourceUrl, ...tile } = store.read(shown.id, shown.version);
     return { ...tile, ...shown, sourcePage: fillUrl(sourcePage, home), isPrivate: isPrivate(sourceUrl), isList: sourceUrl === LIST_SOURCE };
@@ -63,7 +68,7 @@ async function getBoard() {
   return {
     home,
     homes: store.homes,
-    look: lookOf(store.design, (await isDay(home)) ? "day" : "night"),
+    look: await currentLook(),
     picture: store.design?.picture ?? home.city,
     tiles: store.placements.map(describe),
     places: store.places,
@@ -214,7 +219,18 @@ async function handle(request: IncomingMessage, response: ServerResponse): Promi
     return sendImage(response, query.url);
   }
 
-  const file = url.pathname === "/" ? "index.html" : url.pathname.slice(1);
+  // The page and look.css carry the current look, so even the first thing drawn has the right colours and fonts.
+  if (url.pathname === "/") {
+    const { pattern, panels } = await currentLook();
+    const page = await readFile(new URL("../public/index.html", import.meta.url), "utf8");
+    return send(response, 200, "text/html", page.replace("data-loading", `data-loading data-pattern="${pattern}" data-panels="${panels}"`), PAGE_CSP);
+  }
+  if (url.pathname === "/look.css") {
+    const { variables } = await currentLook();
+    return send(response, 200, "text/css", `:root { ${Object.entries(variables).map(([name, value]) => `${name}: ${value};`).join(" ")} }`, PAGE_CSP);
+  }
+
+  const file = url.pathname.slice(1);
   if (!PAGE_FILES.includes(file)) return sendJson(response, 404, { error: "Not found" });
   const content = await readFile(new URL(`../public/${file}`, import.meta.url));
   send(response, 200, FILE_TYPES[extname(file)]!, content, PAGE_CSP);
