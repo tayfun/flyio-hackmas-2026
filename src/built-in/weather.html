@@ -4,6 +4,11 @@
   #temperature { font-family: var(--title-font); font-size: 64px; line-height: 1.15; font-weight: 600; letter-spacing: -0.03em; }
   svg { height: min(100%, 190px); max-width: 55%; aspect-ratio: 12 / 10; }
   p { margin: 0; }
+  @media (min-height: 350px) {
+    #now { flex-direction: column-reverse; justify-content: center; }
+    #temperature { font-size: 84px; }
+    svg { height: 45%; max-width: 100%; }
+  }
   #range { color: var(--muted); }
   #rain { height: 8px; margin: 8px 0 4px; border-radius: 4px; background: var(--line); }
   #rain i { display: block; height: 100%; border-radius: 4px; background: #3d9be9; }
