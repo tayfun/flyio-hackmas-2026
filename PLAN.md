@@ -1,0 +1,213 @@
+# Life Dashboard: plan
+
+Enter an address and a personal agent builds a dashboard for that city: time, weather, your calendar, the next bus or train nearby, and whatever else matters there. London might get Tube disruption, Delhi air quality, Zermatt snow depth.
+
+You can change anything by asking. The agent writes new tiles while you watch.
+
+**Status, 28 Dec 2026:** planning. No app code yet. Facts are marked **[tested]**, **[docs]** (read, not tried) or **[open]**.
+
+## 1. Hackathon constraints
+
+| Rule | How we meet it |
+|---|---|
+| Runs on a Fly Sprite | The web app and the agent both live on one Sprite |
+| Uses at least one Sprites connector | Google Workspace, for the real calendar. Anthropic too, for the model |
+| Built 26 Dec to 1 Jan | All code is written in this window |
+| Code link, public demo post tagging @flydotio, 1–2 sentence description | Last milestone |
+
+The deadline is "before midnight PST on Friday, January 1", which can be read two ways. **Submit on Thu 31 Dec.** One entry per person. Source: [rules](https://fly.io/hackmas).
+
+## 2. Decisions
+
+| Decision | Reason |
+|---|---|
+| Web app, not desktop | Opens anywhere, and a Sprite gives it a URL |
+| Pi core (`@earendil-works/pi-coding-agent`) as the builder | Embeds in our Node server; we supply the tools |
+| Don't run Pi Roam; adapt its HTML widget design | Roam is an alpha, needs Node 26.15+, and its widgets are tied to its own storage and permissions |
+| Real Google Calendar, no mocks | Decided. The demo uses a separate Google account |
+| London first, any city by design | London data is tested; other cities prove the idea |
+| Data decides what matters, not country rules | "India means pollution" is a stereotype; a reading of 223 is a fact |
+| **Pi gets no shell and no file access** | See section 5. This is the main safety decision |
+
+## 3. How it works
+
+```
+Browser                        Sprite (Node server)                 Outside
+┌───────────────────┐   HTTP   ┌──────────────────────────┐
+│ Page              │◄────────►│ Core: layout, prefs,     │──► weather, air, transport
+│  core tiles       │          │ versions, data fetcher   │──► Google Calendar (connector)
+│  ┌─────────────┐  │  frame   │                          │
+│  │ agent tile  │◄─┼──────────│ Tile store               │
+│  │ (sealed)    │  │  errors  │        ▲                 │
+│  └─────────────┘──┼─────────►│ Pi session, 5 own tools  │──► Claude (connector)
+└───────────────────┘          └──────────────────────────┘──► web search (connector)
+```
+
+### Core tiles (our code, shown within seconds)
+Time, weather, air quality, calendar and nearest departures. They work even if the agent fails.
+
+### Agent tiles (written by Pi, arriving one by one)
+1. **Scout.** Read the city's live numbers, then search for data sources and local events.
+2. **Rank.** Choose up to 5 tiles. Each has a size and a one-line reason the user can read, such as "Air is 9 times worse than London's today".
+3. **Build.** Declare a data source and write one HTML file.
+4. **Test.** The server fetches the data, then the tile runs in the open page.
+5. **Repair.** Failures go back to Pi, at most 3 tries. A tile that still fails is dropped and never shown.
+
+### Customising
+- Ask in plain words: "bigger buses", "add gigs this weekend", "never show football".
+- Remove, resize and pin work without the agent.
+- **User choices always beat agent choices**, and are saved as preferences the agent reads.
+- Every tile version is kept, so undo is instant.
+
+### Tile format
+```jsonc
+{
+  "id": "tube-status",
+  "title": "Tube status",
+  "reason": "Two lines near you are part closed today",
+  "size": "wide",                     // small | wide | tall
+  "source": {
+    "url": "https://api.tfl.gov.uk/Line/Mode/tube/Status",
+    "refreshSeconds": 300,
+    "attribution": "Powered by TfL Open Data"
+  },
+  "freshness": "live",                // live | scheduled | daily
+  "version": 3
+  // the HTML is stored beside this
+}
+```
+The tile reads its data through one small bridge: `dash.onData(fn)` receives it and `dash.ask(text)` sends a request to the agent. The bridge also reports errors.
+
+**Honesty rule:** every tile shows its source and last update time. Transport says "live" or "scheduled", never a guess. Stale data is marked as stale.
+
+## 4. What we learned about Pi core
+
+Tested locally with Pi **0.87.1**, which was already installed here. The current npm release is **1.12.0**, so repeat the test after pinning it.
+
+### Tested
+- **A gateway works as the model address.** `modelRuntime.registerProvider("anthropic", { baseUrl })` keeps Pi's built-in models and sends calls to `{baseUrl}/v1/messages?beta=true`.
+- **Pi refuses to start without a key**, even when the gateway doesn't need one. A placeholder fixes it: `setRuntimeApiKey("anthropic", "sprites-gateway")`.
+- **The placeholder goes out as `x-api-key`, with no `Authorization` header.** Sprites gateways require that no `Authorization` header is sent. Whether the real one accepts a placeholder `x-api-key` is [open].
+- **`noTools: "builtin"` plus `customTools` leaves only our tools active.** Read, write, edit and bash are gone.
+- **The repair loop comes free.** When a tool throws, Pi sends the message to the model as a failed result and carries on. "Tile test failed: …" is all we need.
+- **Discovery can be switched off** with `DefaultResourceLoader`'s `noExtensions`, `noSkills`, `noPromptTemplates`, `noThemes` and `noContextFiles`, plus our own `systemPrompt`. The session ran with all of these set; still check the final prompt for stray local content.
+
+### From the docs
+- `session.subscribe()` streams tool starts and ends. That feeds the "agent is building…" display.
+- Use `agent_settled` to know Pi has finished. `agent_end` can be followed by retries or queued work.
+- Calling `prompt()` during a run is rejected unless you choose: `steer()` enters after the current turn, `followUp()` after the run. User requests during a build should use `steer()`.
+- `abort()` stops a run and waits for idle. `dispose()` cleans up. We need our own time and turn limits.
+- Sessions persist as JSONL by default, so "why did you add this?" can be answered later.
+- MCP support exists but isn't loaded in SDK sessions. We don't want it: our server calls the calendar itself.
+- Pi has no sandbox. Tools run with the process's permissions.
+- Needs Node 22.19+. MIT licence.
+
+### Session setup (the shape that passed the test)
+```ts
+const modelRuntime = await ModelRuntime.create({ authPath, modelsPath });
+modelRuntime.registerProvider("anthropic", { baseUrl: gatewayBaseUrl });
+await modelRuntime.setRuntimeApiKey("anthropic", "sprites-gateway"); // placeholder, not a secret
+
+const { session } = await createAgentSession({
+  modelRuntime, model, resourceLoader, settingsManager, sessionManager,
+  noTools: "builtin",
+  customTools: [cityFacts, searchWeb, trySource, saveTile, setLayout],
+});
+```
+
+### Pi's five tools
+| Tool | Does |
+|---|---|
+| `city_facts` | Returns the live numbers and nearby stops we already have |
+| `search_web` | Searches through a connector |
+| `try_source` | Fetches a candidate URL through the safe fetcher and returns a sample |
+| `save_tile` | Stores a version, runs the tests, throws if they fail |
+| `set_layout` | Orders and sizes tiles, within the user's preferences |
+
+## 5. Safety
+
+**The main risk:** connector gateways need no key, so *any program on the Sprite could read the calendar*. Pi also reads untrusted web pages, which could try to trick it. A shell would connect those two. So:
+
+- **No shell, no file tools.** Agent-written code never runs on the server, only in the browser, inside a sealed frame.
+- **Safe fetcher.** HTTPS and GET only; blocks private addresses, `*.sprites.dev`, `*.sprites.app`, `*.internal` and the gateway host; rechecks after redirects; caps size and time.
+- **Sealed frames with no internet.** We start from Roam's frame rules but tighten them: Roam allows any `https:` connection, ours sets `connect-src 'none'` and allows only `data:` images. The page's own `frame-src 'self'` stops a tile navigating elsewhere with data.
+- **Calendar stays in our code.** Agent tiles, Pi's prompts and search queries never contain events. "Leave by 14:20" is calculated by the core.
+- **Read-only calendar use.** The server calls only `list_events`. Google offers a read-only scope (`calendar.events.readonly`); whether the connector lets us choose it is [open]. The connector's own policy can also limit which requests are allowed, so restrict it there too.
+- **The home address stays private.** Services get coordinates, search gets only the city name.
+- **The Sprite URL stays private.** A public demo, if we want one, is a separate Sprite with no calendar connector.
+
+A Sprite network policy is a useful extra layer, but can't be the main one: an "any city" agent needs unknown sites.
+
+## 6. What we learned about Sprites
+
+- **Finding a connector:** `sprite-env connectors find <name>` returns its state and `connector.gateway_base_url`. `connector.usage_snippet` shows the request path. A connector with no access policy denies every Sprite.
+- **Background work doesn't keep a Sprite awake.** It sleeps after 30 idle seconds, even mid-build. Take a lease first: `sprite-env keep-awake --for 15m`.
+- **An open connection does keep it awake**, and costs money. Stream only during builds. Otherwise refresh about once a minute, and stop when the tab is hidden.
+- **Register the server as a service** so it restarts and wakes on request: `sprite-env service register http --port 8080 --restart always -- …`.
+- **Restoring a checkpoint rolls back everything**, including preferences, and restarts the Sprite. Use our own tile versions for undo, and checkpoints only before risky deploys.
+- **Automations** can wake it on a schedule: a morning refresh before you get up.
+- **Free plan:** up to 3 Sprites. $1 of credit to start, then $5 of usage a month once a card is added.
+
+All [docs]. Nothing has run on a Sprite yet.
+
+## 7. Data sources
+
+| Need | Source | State |
+|---|---|---|
+| Weather, snow | Open-Meteo | [tested] London, Zermatt |
+| Air quality | Open-Meteo Air Quality | [tested] US AQI: London 25, Venice 151, Delhi 223 |
+| London stops, live buses, line status, roads | TfL, no key (50 requests a minute; 500 with a free key) | [tested] |
+| London Tube arrivals | TfL | [open] Few results at 01:00 when the Tube is mostly shut. Recheck in the daytime |
+| National Rail | Rail Data Marketplace (free account) | [open] TfL arrivals returned none |
+| Transport elsewhere | Transitous | [open] Needs a contact address in requests, open-source and non-commercial use, and credit |
+| Calendar | Google Calendar MCP `list_events`, through the connector | [open] |
+| Events | Web search, plus Ticketmaster (free key) | [open] |
+| Address to coordinates | To choose; check usage terms first | [open] |
+
+## 8. Build order
+
+Each step ends in something that works. If time runs out, stop after any step from 3 onwards and there is still an entry.
+
+| # | Target | Step | Done when |
+|---|---|---|---|
+| 1 | Mon 28 | **Prove the risky parts on a Sprite** | Pi 1.12 calls Claude through the connector, and the server lists real calendar events |
+| 2 | Mon 28 | **Agent test** | From a script, Pi builds a working tile for London and one for Delhi |
+| 3 | Tue 29 | **Core dashboard** | A London address shows the five core tiles at the Sprite's URL |
+| 4 | Tue 29 | **Agent tiles in the page** | Tiles appear live, with reasons; a broken one is repaired or dropped |
+| 5 | Wed 30 | **Customise** | Add, remove, resize and undo work and survive a restart |
+| 6 | Wed 30 | **Second city and design** | Delhi and Zermatt look clearly different from London |
+| 7 | Thu 31 | **Demo and submit** | Video, README, public repo, post, entry sent |
+
+**Cut first if late:** National Rail, morning refresh, "leave by" times, Zermatt.
+**Fallback if step 2 fails:** Pi picks and ranks from tiles we write ourselves. It still decides what matters, but not how it looks.
+
+### Tests that matter
+- The fetcher refuses private addresses, the gateway and redirects to them.
+- A tile can't reach the internet, the page or the calendar.
+- A tile with bad data, a script error or an endless loop doesn't break the page.
+- Preferences survive an agent rebuild.
+
+### Stack
+Node 22.19+, TypeScript, one small HTTP server, SQLite, a plain browser front end. Pin exact Pi versions. Keep Roam's MIT notice with any code adapted from it.
+
+## 9. What Tayfun needs to do
+
+1. Create a Fly.io account and Sprite, or confirm which to use.
+2. Create a Google account for the demo with invented events.
+3. Set up the [Google Workspace connector](https://fly.io/sprites/ecosystem/) with that account, and grant the Sprite access. Only the account that created the Google client can connect, so judges can't link their own.
+4. Add the Anthropic connector. It needs an API key, and usage is billed to that Anthropic account.
+5. Optional: a search connector (Exa or Parallel), and a Ticketmaster key.
+
+Secrets go straight into the Fly dashboard, never into this repo or a chat.
+
+## 10. Open questions
+
+- Which model? Start with a Sonnet model for building, and compare cost and quality in step 2.
+- Is there a public demo without a calendar, or only a video?
+- What contact address may we send to Transitous?
+- What is the product called?
+
+## Sources
+Pi: [SDK](https://docs.earendil.com/pi/latest/sdk), [custom providers](https://docs.earendil.com/pi/latest/custom-provider), [security](https://docs.earendil.com/pi/latest/security), [Roam widgets](https://github.com/earendil-works/pi/tree/main/apps/roam/plugins/html-widgets).
+Sprites: [sleep and wake](https://docs.fly.io/sprites/concepts/lifecycle), [connectors](https://docs.fly.io/sprites/sprites-2/connectors), [network policies](https://docs.fly.io/sprites/sprites-2/egress-policies), [checkpoints](https://docs.fly.io/sprites/concepts/checkpoints), [automations](https://docs.fly.io/sprites/sprites-2/automations), [free plan](https://docs.fly.io/about/free-plan).
+Google: [Calendar MCP tools](https://developers.google.com/workspace/guides/mcp-server-tools).
