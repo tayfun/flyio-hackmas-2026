@@ -52,7 +52,8 @@ test("each city keeps its own board, and everything survives a restart", () => {
   store.show("tube", store.addVersion(tile("tube")), "small");
   store.setPreferences(["No football"]);
   store.setHome(delhi);
-  assert.deepEqual(store.placements.map(({ id }) => id), BUILT_IN_IDS);
+  // Delhi has no live transport source, so it has no departures tile.
+  assert.deepEqual(store.placements.map(({ id }) => id), BUILT_IN_IDS.filter((id) => id !== "departures"));
 
   const reopened = new TileStore(folder);
   assert.equal(reopened.home?.city, "New Delhi");

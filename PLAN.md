@@ -45,7 +45,7 @@ Browser                        Sprite (Node server)                 Outside
 ```
 
 ### Built-in tiles (our code, shown within seconds)
-Time, weather, air quality, calendar and nearest departures. They work even if the agent fails.
+Time, weather, air quality, calendar and nearest departures. They work even if the agent fails. Departures is left out where we have no live transport source, which is everywhere but London so far.
 
 They are ordinary tiles, saved as version 0 in `src/built-in/`, so removing, resizing, undoing and asking work on them too. Their data comes from `home:` sources such as `home:departures`, which any tile may use. The agent sees an invented example instead of the real calendar. It leaves built-in tiles alone unless the person asks.
 

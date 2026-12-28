@@ -167,7 +167,7 @@ export class TileStore {
   }
 
   get #board(): Board {
-    return (this.#state.boards[this.#cityKey] ??= { tiles: builtInPlacements(), history: [] });
+    return (this.#state.boards[this.#cityKey] ??= { tiles: this.home ? builtInPlacements(this.home) : [], history: [] });
   }
 
   get #statePath(): string {

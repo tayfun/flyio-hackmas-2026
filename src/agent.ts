@@ -222,11 +222,14 @@ export class Agent {
         this.#status = "Arranging the dashboard";
         const fixed = [...remove, ...restore, ...resize.map(({ id }) => id)].filter((id) => !mayChange(id));
         if (fixed.length) throw new Error(`Only the person can change ${fixed.join(", ")}. Leave them as they are`);
+        const restorable = builtInPlacements(home);
+        const unavailable = restore.filter((id) => !restorable.some((tile) => tile.id === id));
+        if (unavailable.length) throw new Error(`Not available in this city: ${unavailable.join(", ")}`);
         const missing = [...remove, ...resize.map(({ id }) => id)].filter((id) => !find(id));
         if (missing.length) throw new Error(`Not on the dashboard: ${missing.join(", ")}`);
         if (preferences && !askedByUser) throw new Error("Only the person can change preferences");
         for (const id of remove) this.#store.remove(id);
-        for (const { id, version, size } of builtInPlacements()) if (restore.includes(id)) this.#store.show(id, version, size);
+        for (const { id, version, size } of restorable) if (restore.includes(id)) this.#store.show(id, version, size);
         for (const { id, size } of resize) this.#store.resize(id, size);
         if (order) this.#store.reorder(askedByUser ? order : [...BUILT_IN_IDS, ...order]);
         if (preferences) this.#store.setPreferences(preferences);

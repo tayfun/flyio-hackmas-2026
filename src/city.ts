@@ -106,13 +106,14 @@ export function describeAir(usAqi: number): string {
   return "Hazardous";
 }
 
-/** Live departures near home. Undefined where we have no transport source yet. */
-export async function getDepartures(home: Home): Promise<Stop[] | undefined> {
-  return isInLondon(home) ? getLondonDepartures(home) : undefined;
+/** Whether we have a live transport source here. Only London so far. */
+export function hasDepartures({ lat, lon }: Place): boolean {
+  return lat > 51.28 && lat < 51.7 && lon > -0.52 && lon < 0.34;
 }
 
-function isInLondon({ lat, lon }: Home): boolean {
-  return lat > 51.28 && lat < 51.7 && lon > -0.52 && lon < 0.34;
+/** Live departures near home. Undefined where we have no transport source yet. */
+export async function getDepartures(home: Home): Promise<Stop[] | undefined> {
+  return hasDepartures(home) ? getLondonDepartures(home) : undefined;
 }
 
 async function getLondonDepartures({ lat, lon }: Home): Promise<Stop[]> {

@@ -2,6 +2,7 @@
 // agent, so they can be changed, moved and removed like any other. They are always version 0.
 
 import { readFileSync } from "node:fs";
+import { hasDepartures, type Home } from "./city.ts";
 import type { Placement, Size, Tile } from "./tiles.ts";
 
 function builtIn(id: string, size: Size, details: Omit<Tile, "id" | "reason" | "html">): { size: Size; tile: Tile } {
@@ -40,6 +41,8 @@ export function readBuiltIn(id: string): Tile {
   return found.tile;
 }
 
-export function builtInPlacements(): Placement[] {
-  return BUILT_IN.map(({ size, tile }) => ({ id: tile.id, version: 0, size, pinned: false }));
+/** The built-in tiles that have something to show at this address. */
+export function builtInPlacements(home: Home): Placement[] {
+  const useful = BUILT_IN.filter(({ tile }) => tile.id !== "departures" || hasDepartures(home));
+  return useful.map(({ size, tile }) => ({ id: tile.id, version: 0, size, pinned: false }));
 }
