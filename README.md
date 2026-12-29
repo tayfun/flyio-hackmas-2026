@@ -14,6 +14,7 @@ Built for [Fly.io Hack-mas 2026](https://fly.io/hackmas). It runs on a [Fly Spri
 - Ask it to remember things: "remind me in 10 minutes", "add milk", "note that the gate code changed". They share one list, with a countdown to the next reminder. The page alerts you when one is due, or when you next open it. Unlike your calendar, Claude sees this list, because it has to change it.
 - Say "call me Sam" and it greets you by name. Claude sees the name only in that request. After that it stays on your Sprite.
 - Photos of the city and of each tile's subject, and tiles you can read at a glance.
+- Fold the header with the arrow in its corner to leave more room for tiles. Each browser remembers its own choice.
 - Click the city's name to add another city or go back to one. Each keeps its own tiles.
 - Each city gets its own design. Ask for another look, such as "dark, neon, retro arcade", and it's remembered for the next city too.
 - Everything can be checked: each tile links to its source, and listed items link to their own pages.

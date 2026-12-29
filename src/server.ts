@@ -220,11 +220,12 @@ async function handle(request: IncomingMessage, response: ServerResponse): Promi
     return sendImage(response, query.url);
   }
 
-  // The page and look.css carry the current look, so even the first thing drawn has the right colours and fonts.
+  // The page and look.css carry the current look, so even the first thing drawn has the right colours, fonts and header.
   if (url.pathname === "/") {
     const { pattern, panels } = await currentLook();
+    const header = /\bheader=folded\b/.test(request.headers.cookie ?? "") ? "folded" : "open";
     const page = await readFile(new URL("../public/index.html", import.meta.url), "utf8");
-    return send(response, 200, "text/html", page.replace("data-loading", `data-loading data-pattern="${pattern}" data-panels="${panels}"`), PAGE_CSP);
+    return send(response, 200, "text/html", page.replace("data-loading", `data-loading data-pattern="${pattern}" data-panels="${panels}" data-header="${header}"`), PAGE_CSP);
   }
   if (url.pathname === "/look.css") {
     const { variables } = await currentLook();

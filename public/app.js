@@ -392,6 +392,13 @@ $("cities").addEventListener("beforetoggle", () => {
   $("cities").style.left = `${left + scrollX}px`;
   $("cities").style.top = `${bottom + scrollY + 8}px`;
 });
+$("fold").addEventListener("click", () => {
+  const { dataset } = document.documentElement;
+  dataset.header = dataset.header === "folded" ? "open" : "folded";
+  // A cookie, so the server can send the page folded and it never opens up while loading.
+  document.cookie = `header=${dataset.header}; path=/; max-age=31536000; samesite=strict`;
+  showFold();
+});
 $("add-city").addEventListener("click", () => {
   $("cities").hidePopover();
   isChangingHome = true;
@@ -402,6 +409,14 @@ $("close-setup").addEventListener("click", closeSetup);
 document.addEventListener("keydown", ({ key }) => {
   if (key === "Escape" && isChangingHome) closeSetup();
 });
+
+function showFold() {
+  const isFolded = document.documentElement.dataset.header === "folded";
+  $("fold").title = isFolded ? "Show the photo and city" : "Hide the photo and city";
+  $("fold").ariaLabel = $("fold").title;
+  $("fold").ariaExpanded = String(!isFolded);
+}
+showFold();
 
 function closeSetup() {
   isChangingHome = false;

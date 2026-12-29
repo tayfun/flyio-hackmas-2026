@@ -18,7 +18,7 @@ import { type CityFacts, fillUrl, isPrivate, LIST_SOURCE, readCityFacts, readFee
 import { checkUrl } from "./fetcher.ts";
 import { fromLocalTime, list } from "./list.ts";
 import { describeItems, describeSituation, SYSTEM_PROMPT } from "./prompt.ts";
-import { findPicture } from "./pictures.ts";
+import { chooseHeader, findPicture } from "./pictures.ts";
 import { allowSleep, findGateway, keepAwake } from "./sprite.ts";
 import { isTileId, type Run, SIZES, type TileStore } from "./tiles.ts";
 import type { TrialRoom } from "./trial.ts";
@@ -363,13 +363,17 @@ export class Agent {
         radius: Type.Integer({ minimum: 0, maximum: 32 }),
         day: palette,
         night: palette,
-        picture: Type.String({ maxLength: 100, description: `${PICTURE}. Shown large at the top: a skyline, landmark or street of this city` }),
+        pictures: Type.Array(Type.String({ maxLength: 100, description: PICTURE }), {
+          minItems: 1, maxItems: 3,
+          description: "For the photo across the top: a skyline, landmark or street of this city, best first. The first with a wide photo is used, so give 3 and avoid tall, narrow subjects",
+        }),
       }),
-      execute: async (_id, design) => {
+      execute: async (_id, { pictures, ...style }) => {
+        const design = { ...style, picture: await chooseHeader(pictures) };
         this.#startStep(`Designing ${design.name}`);
         for (const theme of ["day", "night"] as const) lookOf(design, theme); // throws if it can't be drawn
         this.#store.setDesign(design);
-        return reply(`The dashboard has the new design.${await withoutPhoto([design.picture])}`);
+        return reply(`The dashboard has the new design.${design.picture ? "" : " None of those articles has a photo, so the city's own is shown."}`);
       },
     });
     // A design someone chose only changes when the person asks.
@@ -440,7 +444,7 @@ function reply(text: string) {
 async function withoutPhoto(articles: string[]): Promise<string> {
   const pictures = await Promise.all(articles.map((article) => findPicture(article).catch(() => undefined)));
   const missing = articles.filter((_, index) => !pictures[index]);
-  return missing.length ? ` No photo found for ${missing.join(", ")}. Try another article with update_dashboard or set_design.` : "";
+  return missing.length ? ` No photo found for ${missing.join(", ")}. Try another article with update_dashboard.` : "";
 }
 
 function hostOf(url: string): string {

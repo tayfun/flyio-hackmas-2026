@@ -60,7 +60,7 @@ form { display: flex; gap: 8px; }
 :root:not([data-loading]) #skeleton { display: none; }
 .bar, .loading::before, .loading::after { display: block; border-radius: min(var(--radius), 8px); background: color-mix(in srgb, currentColor 14%, transparent); animation: pulse 0.9s ease-in-out infinite alternate; }
 #skeleton { max-width: 1280px; margin: 0 auto; }
-#skeleton .hero { display: flex; flex-direction: column; gap: 14px; padding: clamp(80px, 17vh, 190px) 20px 18px; border-radius: var(--radius); background: color-mix(in srgb, currentColor 8%, transparent); }
+#skeleton .hero { gap: 14px; background: color-mix(in srgb, currentColor 8%, transparent); }
 #skeleton h1 { min-height: 1.1em; font-size: clamp(30px, 4.5vw, 46px); line-height: 1.1; letter-spacing: -0.02em; }
 #skeleton .hero .bar { height: 45px; }
 #skeleton .tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); grid-auto-rows: 300px; gap: 14px; }
@@ -126,14 +126,27 @@ header { display: flex; align-items: baseline; gap: 14px; margin-bottom: 14px; }
   color: #fff;
   background:
     linear-gradient(to top, rgb(0 0 0 / 0.78), rgb(0 0 0 / 0.42) 45%, rgb(0 0 0 / 0.08)),
-    var(--photo) center / cover,
+    var(--photo) center var(--cut, 50%) / cover,
     linear-gradient(120deg, var(--accent), var(--accent-2));
 }
 .photo.photo :is(h1, h2, .reason, .link) { color: #fff; text-shadow: 0 1px 6px rgb(0 0 0 / 0.7); }
 .credit { display: none; position: absolute; top: 8px; right: 12px; color: #fff; font-size: 12px; text-shadow: 0 1px 4px #000; }
 .photo .credit { display: block; }
 #greeting { font-size: 18px; line-height: 26px; text-shadow: 0 1px 6px rgb(0 0 0 / 0.7); }
-#hero { padding: calc(clamp(80px, 17vh, 190px) - 26px) 20px 18px; border-radius: var(--radius); }
+#hero, #skeleton .hero { display: flex; flex-direction: column; justify-content: flex-end; min-height: clamp(270px, 45vh, 440px); padding: 18px 20px; border-radius: var(--radius); }
+#hero { --cut: 30%; } /* landmarks and skylines tend to be in the upper part of a photo */
+#hero .credit { top: 16px; right: 58px; }
+#fold { position: absolute; top: 8px; right: 8px; width: 36px; height: 36px; padding: 0; display: grid; place-items: center; color: inherit; background: rgb(0 0 0 / 0.35); }
+#fold:hover { background: rgb(0 0 0 / 0.6); }
+
+/* Folded: just the greeting and the text box. The server puts data-header on the page, see app.js. */
+[data-header="folded"] :is(#hero, #skeleton .hero) { min-height: 0; padding: 0; color: inherit; background: none; }
+[data-header="folded"] :is(#hero header, #hero .credit) { display: none; }
+[data-header="folded"] #greeting { line-height: 36px; margin-bottom: 8px; text-shadow: none; }
+[data-header="folded"] #skeleton h1 { min-height: 0; height: 30px; overflow: hidden; font-size: 18px; line-height: 30px; letter-spacing: 0; }
+[data-header="folded"] #fold { top: 0; right: 0; background: none; }
+[data-header="folded"] #fold:hover { background: color-mix(in srgb, currentColor 15%, transparent); }
+[data-header="folded"] #fold svg { rotate: 180deg; }
 
 .field { position: relative; flex: 1; min-width: 0; display: flex; }
 .field:has(#speak:not([hidden])) input { padding-right: 50px; }
@@ -142,6 +155,7 @@ header { display: flex; align-items: baseline; gap: 14px; margin-bottom: 14px; }
 #speak[aria-pressed="true"] { color: var(--critical); animation: pulse 0.8s infinite alternate; }
 
 @media (max-width: 520px) { /* the text box gets a row of its own */
+  #hero, #skeleton .hero { min-height: 300px; }
   #ask { flex-wrap: wrap; }
   .field { flex-basis: 100%; }
   #skeleton .hero .bar { height: 107px; }
