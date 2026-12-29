@@ -6,6 +6,7 @@ const HOLD_MS = 1500;
 const SHORT_HOLD_MS = 800; // when more are waiting
 const FLY_MS = 750;
 const MAX_ZOOM = 1.3;
+const TOP_ROOM = 64; // for the agent's status, which stays at the top while it works
 
 const clamp = (value, low, high) => Math.min(high, Math.max(low, value));
 const between = (from, to, part) => from + (to - from) * part;
@@ -59,7 +60,7 @@ function show(element, backdrop, hold, isSkipped) {
       const left = grid.left + element.offsetLeft;
       const pageTop = grid.top + scrollY + element.offsetTop;
       const lowest = document.documentElement.scrollHeight - innerHeight;
-      const scrollEnd = clamp(pageTop - Math.max(16, (innerHeight - height) / 2), 0, Math.max(0, lowest));
+      const scrollEnd = clamp(pageTop - Math.max(TOP_ROOM, (innerHeight - height) / 2), 0, Math.max(0, lowest));
 
       if (flown > 0) {
         scrollStart ??= scrollY;

@@ -156,6 +156,17 @@ header { display: flex; align-items: baseline; gap: 14px; margin-bottom: 14px; }
   min-height: 44px;
   margin-top: 10px;
 }
+/* While the agent works, this stays in view as the page scrolls to each new tile */
+#agent.busy {
+  position: sticky;
+  top: 10px;
+  z-index: 5;
+  padding: 0 6px 0 14px;
+  color: var(--ink);
+  background: var(--panel);
+  border-radius: min(var(--radius), 12px);
+  box-shadow: 0 0 0 1px var(--accent), 0 6px 24px rgb(0 0 0 / 0.3);
+}
 #agent.busy #agent-text::before {
   content: "";
   display: inline-block;
