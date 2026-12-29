@@ -26,11 +26,16 @@ test("the header folds, and is still folded after loading again", async (t) => {
   await Promise.all(sizes.map(async ({ name, folded, ...size }) => {
     const page = await openPage(t, address, { ...size, before: WATCH });
     await page.until(LOADED);
+    const fold = async () => {
+      await page.run(`document.getElementById("fold").click()`);
+      await page.until(`document.getAnimations().some(({ effect }) => effect.pseudoElement === "::view-transition-group(tiles)")`, 5);
+      await page.until(`!("folding" in document.documentElement.dataset)`, 5);
+    };
     const open = await page.run(HEIGHT);
     assert.ok(open >= 300, `${name}: room for the photo`);
     assert.deepEqual(await page.run("[...heights]"), [open], `${name}: doesn't jump while loading`);
 
-    await page.run(`document.getElementById("fold").click()`);
+    await fold();
     const small = await page.run(HEIGHT);
     assert.ok(small <= folded, `${name}: folded to ${small}px`);
     assert.deepEqual(await page.run(`[${isShown("greeting")}, ${isShown("request")}, ${isShown("city")}]`), [true, true, false], name);
@@ -39,7 +44,7 @@ test("the header folds, and is still folded after loading again", async (t) => {
     await page.until(`!window.isOld && ${LOADED}`);
     assert.deepEqual(await page.run("[...heights]"), [small], `${name}: loads folded`);
 
-    await page.run(`document.getElementById("fold").click()`);
+    await fold();
     assert.equal(await page.run(HEIGHT), open, `${name}: opens again`);
   }));
 });

@@ -148,6 +148,20 @@ header { display: flex; align-items: baseline; gap: 14px; margin-bottom: 14px; }
 [data-header="folded"] #fold:hover { background: color-mix(in srgb, currentColor 15%, transparent); }
 [data-header="folded"] #fold svg { rotate: 180deg; }
 
+/* While it folds, the photo closes like a blind and the rest glides along. Only named then, as a name changes what's drawn on top. */
+[data-folding] #hero { view-transition-name: hero; }
+[data-folding] #hero header { view-transition-name: city; }
+[data-folding] #greeting { view-transition-name: greeting; }
+[data-folding] #fold { view-transition-name: fold; }
+[data-folding] #ask { view-transition-name: ask; }
+[data-folding] #agent { view-transition-name: agent; }
+[data-folding] #tiles { view-transition-name: tiles; }
+::view-transition-group(*) { animation-duration: 0.4s; animation-timing-function: cubic-bezier(0.3, 0, 0.1, 1); }
+::view-transition-group(hero) { overflow: clip; border-radius: var(--radius); }
+/* Out of the way before the greeting and text box pass, and back after them */
+::view-transition-old(city) { animation-duration: 0.1s; }
+::view-transition-new(city) { animation-duration: 0.15s; animation-delay: 0.25s; }
+
 .field { position: relative; flex: 1; min-width: 0; display: flex; }
 .field:has(#speak:not([hidden])) input { padding-right: 50px; }
 #speak { position: absolute; inset: 0 2px 0 auto; width: 44px; padding: 0; display: grid; place-items: center; color: var(--muted); background: none; }
@@ -158,7 +172,7 @@ header { display: flex; align-items: baseline; gap: 14px; margin-bottom: 14px; }
   #hero, #skeleton .hero { min-height: 300px; }
   #ask { flex-wrap: wrap; }
   .field { flex-basis: 100%; }
-  #skeleton .hero .bar { height: 107px; }
+  #skeleton .hero .bar { height: 98px; }
   #ask > button { flex: 1; }
 }
 
@@ -280,7 +294,10 @@ header { display: flex; align-items: baseline; gap: 14px; margin-bottom: 14px; }
 .tile.arriving { animation: arrive 0.5s ease-out; }
 @keyframes arrive { from { opacity: 0; transform: translateY(14px); } }
 @media (hover: none) { .tile .actions { opacity: 1; } }
-@media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
+@media (prefers-reduced-motion: reduce) {
+  * { animation: none !important; transition: none !important; }
+  ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; }
+}
 
 /* New tiles are drawn here, at full size but out of sight, before they are shown. */
 #trial { position: fixed; top: 0; left: 0; opacity: 0; pointer-events: none; z-index: -1; }

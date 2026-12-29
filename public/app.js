@@ -392,13 +392,21 @@ $("cities").addEventListener("beforetoggle", () => {
   $("cities").style.left = `${left + scrollX}px`;
   $("cities").style.top = `${bottom + scrollY + 8}px`;
 });
-$("fold").addEventListener("click", () => {
+$("fold").addEventListener("click", async () => {
+  const { dataset } = document.documentElement;
+  if ("folding" in dataset) return;
+  dataset.folding = ""; // names the parts that move, see style.css
+  if (document.startViewTransition) await document.startViewTransition(fold).finished;
+  else fold();
+  delete dataset.folding;
+});
+function fold() {
   const { dataset } = document.documentElement;
   dataset.header = dataset.header === "folded" ? "open" : "folded";
   // A cookie, so the server can send the page folded and it never opens up while loading.
   document.cookie = `header=${dataset.header}; path=/; max-age=31536000; samesite=strict`;
   showFold();
-});
+}
 $("add-city").addEventListener("click", () => {
   $("cities").hidePopover();
   isChangingHome = true;
