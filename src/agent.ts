@@ -373,7 +373,8 @@ export class Agent {
         this.#startStep(`Designing ${design.name}`);
         for (const theme of ["day", "night"] as const) lookOf(design, theme); // throws if it can't be drawn
         this.#store.setDesign(design);
-        return reply(`The dashboard has the new design.${design.picture ? "" : " None of those articles has a photo, so the city's own is shown."}`);
+        const photo = design.picture ? `The photo is of ${design.picture}` : "None of those articles has a photo, so the city's own is shown";
+        return reply(`The dashboard has the new design. ${photo}.`);
       },
     });
     // A design someone chose only changes when the person asks.
