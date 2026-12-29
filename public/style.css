@@ -275,6 +275,8 @@ header { display: flex; align-items: baseline; gap: 14px; margin-bottom: 14px; }
 #trial .tile:is([data-size="wide"], [data-size="large"]) { width: 622px; }
 #trial .tile:is([data-size="tall"], [data-size="large"]) { height: 614px; }
 #agent button { white-space: nowrap; }
+#agent #stop { padding: 10px 6px; opacity: 0.75; } /* the padding makes it easy to tap */
+#agent #stop:hover { opacity: 1; }
 #agent #agent-text {
   display: -webkit-box;
   -webkit-line-clamp: 2;
