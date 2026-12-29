@@ -10,6 +10,7 @@
     "start": "node src/server.ts",
     "mock-calendar": "node mock/calendar.ts",
     "test": "node --test test/*.test.ts",
+    "test:browser": "node --test test/browser/*.test.ts",
     "check": "tsc"
   },
   "dependencies": {

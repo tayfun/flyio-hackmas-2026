@@ -65,8 +65,11 @@ fly sprites services register life-dashboard http --port 8080 --cwd /home/sprite
 
 ```bash
 npm test
+npm run test:browser
 npm run check
 ```
+
+The browser tests need Chrome and the internet. If Chrome isn't called `google-chrome` on your computer, put its path in `CHROME`.
 
 ## Calendar
 
