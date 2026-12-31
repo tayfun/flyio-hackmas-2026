@@ -225,7 +225,11 @@ async function handle(request: IncomingMessage, response: ServerResponse): Promi
     const { pattern, panels } = await currentLook();
     const header = /\bheader=folded\b/.test(request.headers.cookie ?? "") ? "folded" : "open";
     const page = await readFile(new URL("../public/index.html", import.meta.url), "utf8");
-    return send(response, 200, "text/html", page.replace("data-loading", `data-loading data-pattern="${pattern}" data-panels="${panels}" data-header="${header}"`), PAGE_CSP);
+    // Link previews need the image's full address, and only the request knows where we are.
+    const host = /^[\w.-]+(:\d+)?$/.exec(request.headers.host ?? "")?.[0];
+    return send(response, 200, "text/html", page
+      .replace("data-loading", `data-loading data-pattern="${pattern}" data-panels="${panels}" data-header="${header}"`)
+      .replace('content="/og.png"', host ? `content="https://${host}/og.png"` : "$&"), PAGE_CSP);
   }
   if (url.pathname === "/look.css") {
     const { variables } = await currentLook();
