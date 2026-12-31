@@ -4,13 +4,14 @@ import { describeDay } from "../src/summary.ts";
 
 const home = { label: "", city: "London", country: "United Kingdom", lat: 51.5, lon: -0.1, timezone: "Europe/London" };
 const event = (title: string, start: string, end: string, allDay = false) => ({ title, url: "", location: "Secret Street", start, end, allDay });
+const departure = (line: string, due: string) => ({ line, colour: "", textColour: "", destination: "Blackwall", due });
 const now = new Date("2026-12-28T14:00:00Z");
 
 test("covers the weather, what's left in the calendar and the next departure", () => {
   const text = describeDay(home, {
     weather: { timezone: "", isDay: true, temperature: -2.6, feelsLike: -6, summary: "Overcast", high: 1, low: -4, rainChance: 60, windKmh: 5, snowDepthCm: 0 },
     air: { usAqi: 20, pm25: 3, level: "Good" },
-    stops: [{ name: "Tower Hill (H)", url: "", metres: 100, mode: "bus", departures: [{ line: "15", colour: "", textColour: "", destination: "Blackwall", minutes: 1 }] }],
+    stops: [{ name: "Tower Hill (H)", url: "", metres: 100, mode: "bus", departures: [departure("42", "2026-12-28T13:59:00Z"), departure("15", "2026-12-28T14:01:30Z")] }],
     events: [
       event("Mum's birthday", "2026-12-28", "2026-12-29", true),
       event("Breakfast", "2026-12-28T08:00:00Z", "2026-12-28T09:00:00Z"),

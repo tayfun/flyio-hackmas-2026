@@ -27,7 +27,7 @@ export type Weather = {
 export type Air = { usAqi: number; pm25: number; level: string };
 
 /** Line colours are the official ones, which people know from the map. */
-export type Departure = { line: string; colour: string; textColour: string; destination: string; minutes: number };
+export type Departure = { line: string; colour: string; textColour: string; destination: string; due: string };
 export type Stop = { name: string; url: string; metres: number; mode: string; departures: Departure[] };
 
 const USER_AGENT = "life-dashboard/0.1";
@@ -128,6 +128,9 @@ export function hasDepartures({ lat, lon }: Place): boolean {
   return lat > 51.28 && lat < 51.7 && lon > -0.52 && lon < 0.34;
 }
 
+/** More than the tile shows, so it can fill up as they leave. */
+const DEPARTURES_PER_STOP = 6;
+
 /** Live departures near home. Undefined where we have no transport source yet. */
 export async function getDepartures(home: Home): Promise<Stop[] | undefined> {
   return hasDepartures(home) ? getLondonDepartures(home) : undefined;
@@ -156,7 +159,7 @@ async function getLondonDepartures({ lat, lon }: Home): Promise<Stop[]> {
           // Leave out services that end here.
           .filter((arrival: any) => !arrival.destinationName || !point.commonName.startsWith(arrival.destinationName))
           .sort((a: any, b: any) => a.timeToStation - b.timeToStation)
-          .slice(0, 3)
+          .slice(0, DEPARTURES_PER_STOP)
           .map((arrival: any): Departure => {
             const colour = LONDON_LINES[arrival.lineId] ?? LONDON_BUS_RED;
             return {
@@ -164,7 +167,7 @@ async function getLondonDepartures({ lat, lon }: Home): Promise<Stop[]> {
               colour,
               textColour: textOn(colour),
               destination: (arrival.destinationName ?? arrival.towards ?? "").replace(/ Underground Station$/, ""),
-              minutes: Math.floor(arrival.timeToStation / 60),
+              due: arrival.expectedArrival,
             };
           }),
       };

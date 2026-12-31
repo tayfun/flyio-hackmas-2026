@@ -16,21 +16,46 @@
     element.append(...children);
     return element;
   }
-  dash.onData((stops) => {
-    if (!stops) return out.replaceChildren("No live transport source for this city yet.");
-    if (!stops.length) return out.replaceChildren("Nothing is due within 500 m right now.");
-    out.replaceChildren(...stops.map(({ name, url, metres, departures }) => {
-      const stop = make("a", "", make("h3", `${name}, ${metres} m`), ...departures.map(({ line, colour, textColour, destination, minutes }) => {
-        const badge = make("b", line);
-        badge.style.background = colour;
-        badge.style.color = textColour;
-        const row = make("div", "", badge, make("span", destination), make("span", minutes < 1 ? "due" : `${minutes} min`));
+  const SHOWN = 3;
+  let stops; // undefined where there is no source
+
+  /** "due" until half a minute after its time, as they often run a little late. Then it's left out. */
+  const secondsTo = ({ due }) => (Date.parse(due) - Date.now()) / 1000;
+  const isComing = (departure) => secondsTo(departure) > -30;
+
+  function describe() {
+    if (!stops) return ["No live transport source for this city yet."];
+    const active = stops
+      .map((stop) => ({ ...stop, departures: stop.departures.filter(isComing).slice(0, SHOWN) }))
+      .filter(({ departures }) => departures.length);
+    if (!active.length) return ["Nothing is due within 500 m right now."];
+    return active.map(({ name, url, metres, departures }) => {
+      const stop = make("a", "", make("h3", `${name}, ${metres} m`), ...departures.map((departure) => {
+        const badge = make("b", departure.line);
+        badge.style.background = departure.colour;
+        badge.style.color = departure.textColour;
+        const minutes = Math.floor(secondsTo(departure) / 60);
+        const row = make("div", "", badge, make("span", departure.destination), make("span", minutes < 1 ? "due" : `${minutes} min`));
         row.className = "row";
         return row;
       }));
       stop.className = "stop";
       stop.href = url;
       return stop;
-    }));
+    });
+  }
+
+  /** Counts down between refreshes. Only touches the page when something changed, so a click is never lost. */
+  function draw() {
+    const next = make("div", "");
+    next.append(...describe());
+    if (next.innerHTML !== out.innerHTML) out.replaceChildren(...next.childNodes);
+  }
+
+  let timer;
+  dash.onData((data) => {
+    stops = data;
+    draw();
+    timer ??= setInterval(draw, 1000);
   });
 </script>

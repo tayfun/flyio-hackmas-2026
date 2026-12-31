@@ -1,7 +1,7 @@
 // The day in a few spoken sentences. Written here and not by the AI model, because it includes the calendar.
 
 import type { CalendarEvent } from "./calendar.ts";
-import type { Home } from "./city.ts";
+import type { Departure, Home } from "./city.ts";
 import { type CityFacts, readCityFacts, readFeed } from "./feeds.ts";
 
 const MAX_EVENTS = 5;
@@ -39,9 +39,12 @@ export function describeDay({ city, timezone }: Home, { weather, air, stops, eve
   if (air) sentences.push(`Air quality is ${air.level.toLowerCase()}.`);
   if (events) sentences.push(...describeEvents(events, timezone, now));
 
-  const stop = stops?.find(({ departures }) => departures.length);
+  // The data can be a few minutes old, so skip what has left.
+  const isComing = ({ due }: Departure) => new Date(due) >= now;
+  const stop = stops?.find(({ departures }) => departures.some(isComing));
   if (stop) {
-    const { line, destination, minutes } = stop.departures[0]!;
+    const { line, destination, due } = stop.departures.find(isComing)!;
+    const minutes = Math.floor((Date.parse(due) - now.getTime()) / 60_000);
     const when = minutes < 1 ? "due now" : `in ${minutes} ${minutes === 1 ? "minute" : "minutes"}`;
     // Stop letters, such as "(H)", are for finding the stop on the street.
     sentences.push(`The next departure from ${stop.name.replace(/ \(\w+\)$/, "")} is the ${line} to ${destination}, ${when}.`);
