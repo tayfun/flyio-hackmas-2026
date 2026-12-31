@@ -30,7 +30,10 @@ const privateExamples: Record<string, unknown> = {
   },
 };
 
-const latest = new Map<string, Feed>();
+/** Pages ask again on the same timer the data is cached for, so without this they'd often come just too early. */
+const EARLY_MS = 5_000;
+
+const latest = new Map<string, { feed: Feed; askedAt: number }>();
 
 /** Fills in where and when, so the agent never needs the exact address. */
 export function fillUrl(template: string, home: Home): string {
@@ -47,16 +50,17 @@ export async function readFeed(sourceUrl: string, home: Home, refreshSeconds: nu
   const isHomeSource = Object.hasOwn(homeSources, url);
   const key = isHomeSource ? `${url} ${home.lat},${home.lon}` : url;
   const known = latest.get(key);
-  if (known && url !== LIST_SOURCE && Date.now() - Date.parse(known.fetchedAt) < refreshSeconds * 1000) return known;
+  if (known && url !== LIST_SOURCE && Date.now() - known.askedAt < refreshSeconds * 1000 - EARLY_MS) return known.feed;
+  const askedAt = Date.now(); // not when the answer came, or a slow source would be asked less often
   try {
     const fetched = isHomeSource
       ? { contentType: "application/json", data: await homeSources[url]!(home) }
       : await fetchPublic(url);
     const feed = { ...fetched, fetchedAt: new Date().toISOString(), stale: false };
-    latest.set(key, feed);
+    latest.set(key, { feed, askedAt });
     return feed;
   } catch (error) {
-    if (known) return { ...known, stale: true };
+    if (known) return { ...known.feed, stale: true };
     throw error;
   }
 }

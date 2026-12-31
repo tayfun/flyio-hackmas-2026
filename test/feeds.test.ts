@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { test } from "node:test";
+import { mock, test } from "node:test";
 import { BUILT_IN_IDS, readBuiltIn } from "../src/built-in.ts";
 import { fillUrl, readFeed, readForAgent, mentions } from "../src/feeds.ts";
 import { checkUrl } from "../src/fetcher.ts";
@@ -10,6 +10,26 @@ test("each home gets its own data from the same home: source", async () => {
   const delhi = { ...home, city: "New Delhi", timezone: "Asia/Kolkata", lat: 28.6, lon: 77.2 };
   assert.deepEqual((await readFeed("home:clock", home, 60)).data, { timezone: "Europe/London", city: "London" });
   assert.deepEqual((await readFeed("home:clock", delhi, 60)).data, { timezone: "Asia/Kolkata", city: "New Delhi" });
+});
+
+test("a page that asks once a minute gets new data each time, however slow the source", async () => {
+  mock.timers.enable({ apis: ["Date"], now: 0 });
+  const source = mock.method(globalThis, "fetch", async () => {
+    mock.timers.tick(10_000);
+    return Response.json({ current: { us_aqi: 20, pm2_5: 3 } });
+  });
+  try {
+    await readFeed("home:air", home, 60);
+    mock.timers.setTime(30_000);
+    await readFeed("home:air", home, 60);
+    assert.equal(source.mock.callCount(), 1);
+    mock.timers.setTime(59_900);
+    await readFeed("home:air", home, 60);
+    assert.equal(source.mock.callCount(), 2);
+  } finally {
+    mock.restoreAll();
+    mock.timers.reset();
+  }
 });
 
 test("the agent gets an invented calendar, without the real one being read", async () => {
