@@ -39,14 +39,14 @@ Then open http://localhost:8080.
 |---|---|---|
 | `MODEL` | Provider and model, as named by `pi --list-models` | `anthropic/claude-opus-5-6` |
 | `CALENDAR_MCP_URL` | Address of Google's Calendar MCP server behind the connector | none, calendar off |
-| `HOST`, `PORT` | Where to listen. **There is no login, so only listen publicly behind a private Sprite URL** | `127.0.0.1`, `8080` |
+| `HOST`, `PORT` | Where to listen. **There is no login: anyone who can reach the app can see and change the dashboard, and use your Claude and Deepgram credits** | `127.0.0.1`, `8080` |
 | `DATA_DIR` | Where tiles and preferences are saved | `data` |
 
 On a Sprite, the Anthropic connector is used automatically, `deepgram` adds the spoken summary, and `exa` adds web search. Restart the app after connecting Deepgram. Elsewhere, the model uses the logins you already have in Pi.
 
 ## Put it on a Sprite
 
-Create it once. The URL is private: only signed-in admins of your Fly organisation can open it.
+Create it once. The URL starts private: only signed-in admins of your Fly organisation can open it. Keep it that way for your own dashboard. Our demo's URL is public, set with `fly sprites config update life-dashboard --url-auth public`; use `--url-auth sprite` to make it private again.
 
 ```bash
 fly sprites create life-dashboard --skip-console
@@ -86,7 +86,7 @@ Point the app at it with `CALENDAR_MCP_URL=http://127.0.0.1:8090`. On the Sprite
 fly sprites services register life-dashboard mock-calendar --cwd /home/sprite/app -- npm run mock-calendar
 ```
 
-To use the real calendar, set `CALENDAR_MCP_URL` to the connector's address and remove that service.
+To use the real calendar, first make sure the Sprite's URL is private, or anyone could see your events. Then set `CALENDAR_MCP_URL` to the connector's address and remove that service.
 
 ## Credits
 

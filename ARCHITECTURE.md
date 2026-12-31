@@ -39,7 +39,7 @@ flowchart TB
   server --> web
 ```
 
-- The Sprite's address is private: Fly asks for a sign-in before anything reaches the server. The app has no login of its own.
+- The app has no login of its own. A Sprite's address is private by default: Fly asks for a sign-in before anything reaches the server. The demo's address is public, so its visitors share one dashboard, with invented calendar events.
 - The server and the agent are the same process. The agent is Pi's library, running with only our own tools.
 - The API key stays with the connector. It's never on the Sprite.
 - The mock calendar answers like Google's Calendar server, with invented events. A real one would replace it by changing `CALENDAR_MCP_URL`.
@@ -258,6 +258,7 @@ flowchart LR
 | Your calendar reaches the AI model | The agent gets an invented event, and isn't told what a calendar tile shows |
 | A tile sends your calendar out | Frames have no internet. Calendar tiles can't load photos, and can only open links that were in the calendar data, or the calendar itself |
 | Another website sends requests as you | Changes must be sent as JSON, which browsers don't let other sites do without permission |
+| A stranger opens your dashboard | Only the Sprite's private address. The public demo doesn't have this protection, so it must never use a real calendar |
 | The agent undoes your choices | Unless you ask, its tools refuse to change pinned or built-in tiles, your preferences or an existing design |
 
 **What does leave the Sprite:** "Hear your day" sends its text to Deepgram, including the titles and times of today's events, but only when you press it. The prompt gives the model your city, a location rounded to about 1 km, nearby stop names, your preferences, your reminders and to-dos, and the tiles' details. Your name is in the request where you give it, and isn't sent again. Weather, transport and other sources get coordinates accurate to about 10 metres or better, because they need them to answer. Address search sends what you type to Photon.

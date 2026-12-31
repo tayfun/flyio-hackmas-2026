@@ -158,7 +158,7 @@ The city's live numbers go straight into the prompt, so they need no tool.
 - **Calendar stays in our code.** Agent tiles, Pi's prompts and search queries never contain events.
 - **Read-only calendar use.** The server calls only `list_events`. Google offers a read-only scope (`calendar.events.readonly`); whether the connector lets us choose it is [open]. The connector's own policy can also limit which requests are allowed, so restrict it there too.
 - **The home address stays private.** Services get coordinates, search gets only the city name.
-- **The Sprite URL stays private.** A public demo, if we want one, is a separate Sprite with no calendar connector.
+- **The Sprite URL is public for the demo**, since 31 Dec. It has no login, so it uses only the mock calendar. Make it private again before connecting a real one.
 
 A Sprite network policy is a useful extra layer, but can't be the main one: an "any city" agent needs unknown sites.
 
@@ -267,7 +267,6 @@ Secrets go straight into the Fly dashboard, never into this repo or a chat.
 
 ## 10. Open questions
 
-- Is there a public demo without a calendar, or only a video?
 - What contact address may we send to Transitous?
 - What is the product called?
 
